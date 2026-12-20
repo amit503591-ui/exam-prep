@@ -46,5 +46,5 @@ The workflow works right away:
 - **Data Safety Form:**
   - Collects user data? **No** (all notes, bookmarks, folders, syllabus progress, and quiz attempts remain on-device).
   - Shares data with third parties? **No**.
-  - Ads / Analytics SDKs? **None**.
+  - Ads SDK / Network: **Adsterra 320×50 web banner** (declare "Contains ads" in Play Console; review Play Ads policy before submitting or switch Play builds to Google AdMob).
 - **Privacy Policy URL:** Host your privacy policy page (e.g. via GitHub Pages or a public URL) stating that DailyPulse stores study data locally and fetches public HTTPS RSS headlines only.

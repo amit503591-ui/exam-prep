@@ -7,14 +7,13 @@ DailyPulse ("the App") is an independent, offline-first educational study compan
 ## 1. Data Collection & Storage
 - **No Account Required:** DailyPulse does not require sign-in, email, phone number, or personal profile information.
 - **Local-Only Storage:** All bookmarks, custom study folders, personal notes, flashcard review schedules, syllabus checklists, mock test attempts, mistake books, and Pomodoro focus logs are stored **locally on your device** using Android Room and DataStore.
-- **No Third-Party Tracking or Ads:** DailyPulse contains **no advertising SDKs**, **no analytics trackers**, and does **not** sell, rent, or share personal data with third parties.
+- **Third-Party Advertising:** When online, main browsing screens display a clearly labeled 320×50 banner advertisement served over HTTPS by Adsterra (`bicea.org`). Adsterra may use standard non-personal device/browser request metadata (such as IP address or user agent) to serve and measure ads. The App does not pass your notes, bookmarks, or quiz history to the ad provider.
 
 ## 2. Network Requests
-When you manually trigger a current affairs refresh, the App fetches public headlines over encrypted **HTTPS** from:
+When you refresh current affairs or view main browsing tabs online, the App makes encrypted **HTTPS** requests to:
 - BBC News RSS (`https://feeds.bbci.co.uk/`)
 - The Hindu RSS (`https://www.thehindu.com/`)
-
-No user-identifiable information is transmitted during these requests.
+- Adsterra Banner Delivery (`https://bicea.org/`)
 
 ## 3. Permissions Used
 - `INTERNET` & `ACCESS_NETWORK_STATE` — To check connectivity and fetch public RSS headlines on request.

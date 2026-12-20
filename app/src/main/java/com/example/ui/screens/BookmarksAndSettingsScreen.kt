@@ -609,7 +609,7 @@ fun BookmarksAndSettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = "Privacy & Data Safety: No account, no ads, and no tracking SDKs. Your bookmarks, folders, notes, mistakes, syllabus progress, and focus logs stay strictly on your device.",
+                            text = "Privacy & Data Safety: No account and no personal profile tracking. Your bookmarks, folders, notes, mistakes, syllabus progress, and focus logs stay strictly on your device. An optional clearly labeled 320×50 banner ad is shown on main browsing tabs when online.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

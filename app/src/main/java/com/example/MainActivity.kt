@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.MainViewModel
+import com.example.ui.components.AdsterraBanner
 import com.example.ui.components.AudioBriefBar
 import com.example.ui.components.NoteEditorDialog
 import com.example.ui.components.TargetExamDialog
@@ -168,6 +169,9 @@ private fun DailyPulseRoot(
                         onNext = viewModel::nextAudioItem,
                         onStop = viewModel::stopAudioBrief
                     )
+                    if (showChrome && !state.isOffline) {
+                        AdsterraBanner()
+                    }
                     if (showChrome && !useRail) {
                         BottomNavBar(selectedTab = state.selectedTab, onSelectTab = viewModel::selectTab)
                     }
