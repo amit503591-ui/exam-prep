@@ -34,11 +34,9 @@ In your GitHub repo go to **Settings → Secrets and variables → Actions → N
   ```
 - **Or manually:** Open **Actions → Build Signed APK & Release → Run workflow**, enter a tag (e.g. `v1.0.0`), and click **Run workflow**.
 
-The workflow builds both:
-- `DailyPulse-<tag>.apk` (verified with `apksigner` for direct install)
-- `DailyPulse-<tag>.aab` (ready to upload to Google Play Console)
-
-and attaches both to a new **GitHub Release**.
+The workflow works right away:
+- **Without secrets yet:** Builds and publishes a verified, temporary CI-signed `DailyPulse-<tag>.apk` for direct testing (no Google Play AAB so you don't accidentally upload a one-time key).
+- **With the 3 secrets above:** Builds and publishes both your permanent, Play-ready `DailyPulse-<tag>.apk` and `DailyPulse-<tag>.aab` attached to a new **GitHub Release**.
 
 ## 4. Google Play Console Compliance Checklist
 - **App title:** `DailyPulse` (10 chars, no emojis/buzzwords/ALL CAPS).

@@ -20,12 +20,12 @@ permissions:
 
 jobs:
   build-and-release:
-    name: Build Signed APK, AAB & Publish Release
+    name: Build Signed APK & Publish Release
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Determine release tag
         id: meta
@@ -39,45 +39,67 @@ jobs:
           echo "Release tag: ${TAG}"
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Ensure gradlew is executable
         run: chmod +x gradlew
 
-      - name: Validate signing secrets & decode upload keystore
+      - name: Prepare signing keystore
+        id: signing
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
-          if [ -z "$RELEASE_KEYSTORE_BASE64" ] || [ -z "$RELEASE_STORE_PASSWORD" ] || [ -z "$RELEASE_KEY_PASSWORD" ]; then
-            echo "::error::Missing GitHub Secrets. Add RELEASE_KEYSTORE_BASE64, RELEASE_STORE_PASSWORD, and RELEASE_KEY_PASSWORD in Repository Settings → Secrets and variables → Actions."
-            exit 1
+          KEYSTORE_FILE="${{ github.workspace }}/my-upload-key.jks"
+          if [ -n "$RELEASE_KEYSTORE_BASE64" ] && [ -n "$RELEASE_STORE_PASSWORD" ] && [ -n "$RELEASE_KEY_PASSWORD" ]; then
+            echo "Using persistent upload keystore from GitHub Secrets."
+            printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
+            echo "KEYSTORE_PATH=${KEYSTORE_FILE}" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=${RELEASE_STORE_PASSWORD}" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=${RELEASE_KEY_PASSWORD}" >> "$GITHUB_ENV"
+            echo "mode=persistent" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::GitHub upload keystore secrets not set yet — generating a temporary CI keystore for this release APK. For Google Play Store uploads and seamless future updates, add RELEASE_KEYSTORE_BASE64, RELEASE_STORE_PASSWORD, and RELEASE_KEY_PASSWORD in Repository Settings → Secrets and variables → Actions."
+            TEMP_PASS=$(openssl rand -hex 24)
+            echo "::add-mask::${TEMP_PASS}"
+            keytool -genkeypair -noprompt \
+              -storetype JKS \
+              -keystore "$KEYSTORE_FILE" \
+              -alias upload \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 365 \
+              -storepass "$TEMP_PASS" \
+              -keypass "$TEMP_PASS" \
+              -dname "CN=DailyPulse CI, OU=Mobile, O=DailyPulse, L=Jaipur, ST=RJ, C=IN"
+            echo "KEYSTORE_PATH=${KEYSTORE_FILE}" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=${TEMP_PASS}" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=${TEMP_PASS}" >> "$GITHUB_ENV"
+            echo "mode=ephemeral" >> "$GITHUB_OUTPUT"
           fi
-          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > my-upload-key.jks
 
-      - name: Build Signed Release APK & Play App Bundle (AAB)
-        env:
-          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
-          STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+      - name: Build signed release APK (and AAB for persistent signing)
         run: |
-          ./gradlew :app:assembleRelease :app:bundleRelease --stacktrace --no-daemon
+          if [ "${{ steps.signing.outputs.mode }}" = "persistent" ]; then
+            ./gradlew :app:assembleRelease :app:bundleRelease --stacktrace --no-daemon
+          else
+            ./gradlew :app:assembleRelease --stacktrace --no-daemon
+          fi
 
       - name: Verify APK signature & stage release artifacts
         id: artifacts
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
           APK_SRC=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
-          AAB_SRC=$(find app/build/outputs/bundle/release -name "*.aab" | head -n 1)
-          if [ -z "$APK_SRC" ] || [ -z "$AAB_SRC" ]; then
-            echo "::error::Expected APK or AAB output not found."
+          if [ -z "$APK_SRC" ]; then
+            echo "::error::Expected release APK output not found."
             exit 1
           fi
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
@@ -86,26 +108,38 @@ jobs:
           fi
           mkdir -p dist
           cp "$APK_SRC" "dist/DailyPulse-${TAG}.apk"
-          cp "$AAB_SRC" "dist/DailyPulse-${TAG}.aab"
-          echo "apk=dist/DailyPulse-${TAG}.apk" >> "$GITHUB_OUTPUT"
-          echo "aab=dist/DailyPulse-${TAG}.aab" >> "$GITHUB_OUTPUT"
+
+          if [ "${{ steps.signing.outputs.mode }}" = "persistent" ]; then
+            AAB_SRC=$(find app/build/outputs/bundle/release -name "*.aab" | head -n 1)
+            if [ -z "$AAB_SRC" ]; then
+              echo "::error::Expected release AAB output not found."
+              exit 1
+            fi
+            cp "$AAB_SRC" "dist/DailyPulse-${TAG}.aab"
+            {
+              echo "files<<EOF"
+              echo "dist/DailyPulse-${TAG}.apk"
+              echo "dist/DailyPulse-${TAG}.aab"
+              echo "EOF"
+            } >> "$GITHUB_OUTPUT"
+            echo "summary=Signed with your persistent upload keystore (includes APK + Play Store AAB)." >> "$GITHUB_OUTPUT"
+          else
+            echo "files=dist/DailyPulse-${TAG}.apk" >> "$GITHUB_OUTPUT"
+            echo "summary=Signed with a temporary CI keystore for direct install testing. Add RELEASE_KEYSTORE_BASE64, RELEASE_STORE_PASSWORD, and RELEASE_KEY_PASSWORD secrets to produce permanent Play Store AAB + updatable APKs." >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: "DailyPulse ${{ steps.meta.outputs.tag }}"
           body: |
             ${{ github.event.inputs.release_notes || 'Automated signed release built with GitHub Actions.' }}
 
-            ### Downloads
-            - **DailyPulse-${{ steps.meta.outputs.tag }}.apk** — Direct Android install (signed release)
-            - **DailyPulse-${{ steps.meta.outputs.tag }}.aab** — Google Play Console upload bundle (signed release)
+            **Signing:** ${{ steps.artifacts.outputs.summary }}
           generate_release_notes: true
-          files: |
-            ${{ steps.artifacts.outputs.apk }}
-            ${{ steps.artifacts.outputs.aab }}
+          files: ${{ steps.artifacts.outputs.files }}
 
-      - name: Clean up decoded keystore
+      - name: Clean up keystore
         if: always()
-        run: rm -f my-upload-key.jks
+        run: rm -f "${{ github.workspace }}/my-upload-key.jks"
