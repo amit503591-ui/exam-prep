@@ -70,7 +70,7 @@ jobs:
             TEMP_PASS=$(openssl rand -hex 24)
             echo "::add-mask::${TEMP_PASS}"
             keytool -genkeypair -noprompt \
-              -storetype JKS \
+              -storetype PKCS12 \
               -keystore "$KEYSTORE_FILE" \
               -alias upload \
               -keyalg RSA \
