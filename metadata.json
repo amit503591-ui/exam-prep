@@ -1,0 +1,6 @@
+{
+  "name": "DailyPulse",
+  "description": "Daily current affairs one-liners organized daily, weekly, monthly, and yearly with exam filters, static GK, general science, maths formulas, past question papers, offline caching, and daily reminders.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

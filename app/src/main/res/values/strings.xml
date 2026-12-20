@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">DailyPulse</string>
+    <string name="notification_channel_name">Daily Current Affairs</string>
+    <string name="notification_channel_desc">Daily one-liner current affairs digest and exam revision alerts</string>
+    <string name="nav_dashboard">Home</string>
+    <string name="nav_affairs">Affairs</string>
+    <string name="nav_study">Study</string>
+    <string name="nav_papers">Papers</string>
+</resources>

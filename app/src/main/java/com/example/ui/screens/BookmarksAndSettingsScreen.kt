@@ -1,0 +1,683 @@
+package com.example.ui.screens
+
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.rounded.CreateNewFolder
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.notifications.NotificationHelper
+import com.example.ui.components.EditorialCard
+import com.example.ui.components.EditorialSectionHeader
+import com.example.ui.components.EmptyStateCard
+import com.example.ui.components.TagPill
+import com.example.ui.state.MainUiState
+import com.example.ui.theme.LocalAccents
+import java.util.Locale
+
+private data class SavedItem(
+    val id: String,
+    val badge: String,
+    val title: String,
+    val subtitle: String,
+    val onRemove: () -> Unit
+)
+
+@Composable
+fun BookmarksAndSettingsScreen(
+    state: MainUiState,
+    onBack: () -> Unit,
+    onUpdateReminder: (Boolean, Int, Int) -> Unit,
+    onSendTestNotification: () -> Unit,
+    onSelectTheme: (String) -> Unit,
+    onSelectLanguage: (String) -> Unit,
+    onSelectFontScale: (String) -> Unit,
+    onSelectReadingComfort: (String) -> Unit,
+    onUpdateDailyGoal: (Int) -> Unit,
+    onEditTargetExam: () -> Unit,
+    onExportWeeklyPdf: () -> Unit,
+    onExportMonthlyPdf: () -> Unit,
+    onSyncNow: () -> Unit,
+    onAssignToFolder: (folderName: String, itemKey: String, itemTitle: String, itemBadge: String) -> Unit,
+    onRemoveFromFolder: (folderName: String, itemKey: String) -> Unit,
+    onPracticeBookmarkedMcqs: () -> Unit,
+    onRemoveBookmarkedMcq: (String) -> Unit,
+    onRemoveAffairBookmark: (String) -> Unit,
+    onRemoveGkBookmark: (String) -> Unit,
+    onRemoveStateExamBookmark: (String) -> Unit,
+    onRemoveScienceBookmark: (String) -> Unit,
+    onRemoveMathBookmark: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    BackHandler { onBack() }
+    val context = LocalContext.current
+    val accents = LocalAccents.current
+    var hasNotifPerm by remember {
+        mutableStateOf(NotificationHelper.hasNotificationPermission(context))
+    }
+    var selectedFolderFilter by remember { mutableStateOf("All") }
+    var showNewFolderDialog by remember { mutableStateOf(false) }
+    var newFolderName by remember { mutableStateOf("") }
+    var assigningItem by remember { mutableStateOf<SavedItem?>(null) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasNotifPerm = granted
+        if (granted) {
+            onUpdateReminder(true, state.preferences.reminderHour, state.preferences.reminderMinute)
+        }
+    }
+
+    val savedItems = remember(
+        state.currentAffairs,
+        state.staticGk,
+        state.stateExamNotes,
+        state.scienceNotes,
+        state.mathFormulas
+    ) {
+        buildList {
+            state.currentAffairs.filter { it.isBookmarked }.forEach {
+                add(SavedItem("ca_${it.id}", it.category, it.oneLiner, "${it.dateIso} · Current Affairs") {
+                    onRemoveAffairBookmark(it.id)
+                })
+            }
+            state.staticGk.filter { it.isBookmarked }.forEach {
+                add(SavedItem("gk_${it.id}", it.section, it.title, it.keyFact) {
+                    onRemoveGkBookmark(it.id)
+                })
+            }
+            state.stateExamNotes.filter { it.isBookmarked }.forEach {
+                add(SavedItem("st_${it.id}", it.stateName, it.title, it.examBody) {
+                    onRemoveStateExamBookmark(it.id)
+                })
+            }
+            state.scienceNotes.filter { it.isBookmarked }.forEach {
+                add(SavedItem("sci_${it.id}", it.branch, it.title, it.memoryTip) {
+                    onRemoveScienceBookmark(it.id)
+                })
+            }
+            state.mathFormulas.filter { it.isBookmarked }.forEach {
+                add(SavedItem("math_${it.id}", it.topic, it.title, it.formula) {
+                    onRemoveMathBookmark(it.id)
+                })
+            }
+        }
+    }
+
+    val presets = listOf(6 to 30, 7 to 30, 9 to 0, 20 to 30)
+
+    Column(modifier = modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack, modifier = Modifier.testTag("settings_back_button")) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Back"
+                )
+            }
+            Text(
+                text = "Reminders & Bookmarks",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+        }
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // Daily Push Notification Card
+            item {
+                EditorialCard {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.NotificationsActive,
+                                    contentDescription = null,
+                                    tint = accents.saffron
+                                )
+                                Column {
+                                    Text(
+                                        text = "Daily Push Notification",
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                    val timeStr = String.format(
+                                        Locale.US,
+                                        "%02d:%02d",
+                                        state.preferences.reminderHour,
+                                        state.preferences.reminderMinute
+                                    )
+                                    Text(
+                                        text = if (state.preferences.reminderEnabled) "Scheduled daily at $timeStr" else "Paused",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Switch(
+                                checked = state.preferences.reminderEnabled,
+                                onCheckedChange = { enable ->
+                                    if (enable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotifPerm) {
+                                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    } else {
+                                        onUpdateReminder(
+                                            enable,
+                                            state.preferences.reminderHour,
+                                            state.preferences.reminderMinute
+                                        )
+                                    }
+                                },
+                                modifier = Modifier.testTag("reminder_switch")
+                            )
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            presets.forEach { (h, m) ->
+                                val label = String.format(Locale.US, "%02d:%02d", h, m)
+                                val selected = state.preferences.reminderHour == h && state.preferences.reminderMinute == m
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { onUpdateReminder(true, h, m) },
+                                    label = { Text(label, style = MaterialTheme.typography.labelMedium) }
+                                )
+                            }
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Button(
+                                onClick = {
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotifPerm) {
+                                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    } else {
+                                        onSendTestNotification()
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = accents.saffron,
+                                    contentColor = Color.White
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .testTag("send_test_notification_button")
+                            ) {
+                                Text("Send Preview Alert")
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Theme, Language & Study Goals Card
+            item {
+                EditorialCard {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Rounded.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Text("Appearance & Language", style = MaterialTheme.typography.titleMedium)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("system" to "System", "light" to "Light", "dark" to "Dark").forEach { (key, label) ->
+                                FilterChip(
+                                    selected = state.preferences.themeMode == key,
+                                    onClick = { onSelectTheme(key) },
+                                    label = { Text(label) }
+                                )
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("en" to "English", "hi" to "हिंदी (Bilingual)").forEach { (code, label) ->
+                                FilterChip(
+                                    selected = state.preferences.languageCode == code,
+                                    onClick = { onSelectLanguage(code) },
+                                    label = { Text(label) }
+                                )
+                            }
+                        }
+                        Text("Font Size", style = MaterialTheme.typography.labelLarge)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("small" to "A− Small", "normal" to "A Normal", "large" to "A+ Large").forEach { (scale, label) ->
+                                FilterChip(
+                                    selected = state.preferences.fontScale == scale,
+                                    onClick = { onSelectFontScale(scale) },
+                                    label = { Text(label) },
+                                    modifier = Modifier.testTag("font_scale_$scale")
+                                )
+                            }
+                        }
+                        Text("Reading Comfort", style = MaterialTheme.typography.labelLarge)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("default" to "Standard", "sepia" to "Sepia Warm Paper").forEach { (comfort, label) ->
+                                FilterChip(
+                                    selected = state.preferences.readingComfort == comfort,
+                                    onClick = { onSelectReadingComfort(comfort) },
+                                    label = { Text(label) },
+                                    modifier = Modifier.testTag("comfort_$comfort")
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Daily Goal: ${state.preferences.dailyReadGoal} notes/day", style = MaterialTheme.typography.bodyMedium)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OutlinedButton(onClick = { onUpdateDailyGoal(state.preferences.dailyReadGoal - 1) }) { Text("−") }
+                                OutlinedButton(onClick = { onUpdateDailyGoal(state.preferences.dailyReadGoal + 1) }) { Text("+") }
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = onEditTargetExam,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().height(48.dp)
+                        ) {
+                            Text("Target Exam: ${state.preferences.targetExamName} (${state.preferences.targetExamDateIso})")
+                        }
+                    }
+                }
+            }
+
+            // PDF Digest Export Card
+            item {
+                EditorialCard {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("Export PDF Digests", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Generate a clean, printable offline PDF compilation to revise or share.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = onExportWeeklyPdf,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f).height(48.dp)
+                            ) { Text("Weekly PDF") }
+                            OutlinedButton(
+                                onClick = onExportMonthlyPdf,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f).height(48.dp)
+                            ) { Text("Monthly PDF") }
+                        }
+                    }
+                }
+            }
+
+            // Offline Storage Summary
+            item {
+                EditorialCard {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Storage,
+                                contentDescription = null,
+                                tint = accents.teal
+                            )
+                            Text("Offline Study Cache", style = MaterialTheme.typography.titleMedium)
+                        }
+                        Text(
+                            text = "${state.currentAffairs.size} Current Affairs · ${state.staticGk.size} Static GA · " +
+                                "${state.stateExamNotes.size} State Exams · ${state.scienceNotes.size} Science · " +
+                                "${state.mathFormulas.size} Maths · ${state.mockTestsCount} Mock Tests · ${state.oldPapersCount} Past Papers",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedButton(
+                            onClick = onSyncNow,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.height(48.dp)
+                        ) {
+                            Text(if (state.isSyncing) "Syncing…" else "Refresh Live Current Affairs")
+                        }
+                    }
+                }
+            }
+
+            // Saved Bookmarks & Custom Folders
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    EditorialSectionHeader(
+                        title = "Saved Bookmarks",
+                        subtitle = "${savedItems.size} items · ${state.bookmarkedMcqs.size} MCQs",
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(
+                        onClick = { showNewFolderDialog = true },
+                        modifier = Modifier.testTag("create_folder_button")
+                    ) {
+                        Icon(Icons.Rounded.CreateNewFolder, contentDescription = "Create study folder", tint = accents.saffron)
+                    }
+                }
+            }
+
+            item {
+                val folderChoices = listOf("All") + state.customFolders
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(folderChoices) { folder ->
+                        val count = if (folder == "All") {
+                            savedItems.size
+                        } else {
+                            state.folderItems.count { it.folderName == folder && !it.itemKey.startsWith("__meta__::") }
+                        }
+                        FilterChip(
+                            selected = selectedFolderFilter == folder,
+                            onClick = { selectedFolderFilter = folder },
+                            label = { Text("$folder ($count)") }
+                        )
+                    }
+                }
+            }
+
+            if (state.bookmarkedMcqs.isNotEmpty()) {
+                item {
+                    EditorialCard {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Bookmarked MCQs (${state.bookmarkedMcqs.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                Button(
+                                    onClick = onPracticeBookmarkedMcqs,
+                                    colors = ButtonDefaults.buttonColors(containerColor = accents.teal, contentColor = Color.White),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.height(40.dp).testTag("practice_saved_mcqs_button")
+                                ) {
+                                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Practice", style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                            state.bookmarkedMcqs.values.take(5).forEach { mcq ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "[${mcq.subject}] ${mcq.questionText}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        maxLines = 2,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    IconButton(onClick = { onRemoveBookmarkedMcq(mcq.questionId) }) {
+                                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Remove MCQ", modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            val folderKeys = if (selectedFolderFilter == "All") null else {
+                state.folderItems.filter { it.folderName == selectedFolderFilter }.map { it.itemKey }.toSet()
+            }
+            val displayedSaved = if (folderKeys == null) savedItems else savedItems.filter { it.id in folderKeys }
+
+            if (displayedSaved.isEmpty()) {
+                item {
+                    EmptyStateCard(
+                        icon = Icons.Outlined.BookmarkBorder,
+                        title = if (selectedFolderFilter == "All") "No bookmarks saved yet" else "Folder '$selectedFolderFilter' is empty",
+                        message = if (selectedFolderFilter == "All") {
+                            "Tap the bookmark icon on any one-liner, GK card, science note, or maths formula to pin it here."
+                        } else {
+                            "Tap the folder icon on any saved bookmark below to add it into '$selectedFolderFilter'."
+                        }
+                    )
+                }
+            } else {
+                items(displayedSaved, key = { it.id }) { item ->
+                    val assignedFolders = state.folderItems.filter { it.itemKey == item.id }.map { it.folderName }
+                    EditorialCard {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    TagPill(
+                                        text = item.badge,
+                                        containerColor = accents.saffronSoft,
+                                        contentColor = accents.saffronInk
+                                    )
+                                    assignedFolders.take(2).forEach { fn ->
+                                        TagPill(
+                                            text = fn,
+                                            containerColor = accents.tealSoft,
+                                            contentColor = accents.tealInk
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = item.title,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = item.subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2
+                                )
+                            }
+                            Column {
+                                IconButton(onClick = { assigningItem = item }) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Folder,
+                                        contentDescription = "Assign to folder",
+                                        tint = accents.teal
+                                    )
+                                }
+                                IconButton(onClick = item.onRemove) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DeleteOutline,
+                                        contentDescription = "Remove bookmark",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Google Play Compliance: Non-Affiliation Disclaimer & Privacy Card
+            item {
+                EditorialCard {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Info,
+                                contentDescription = "Disclaimer and privacy",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Text("Disclaimer & Privacy Policy", style = MaterialTheme.typography.titleMedium)
+                        }
+                        Text(
+                            text = "Non-Affiliation Notice: DailyPulse is an independent educational study app. It is NOT affiliated with, endorsed by, authorized by, or representing any government entity, including UPSC, SSC, RPSC, UPPSC, BPSC, MPPSC, MPSC, or any other State PSC/exam board.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "Sources: Live news headlines are fetched over HTTPS from public RSS feeds (BBC News, The Hindu). Static GK, science, maths, and syllabus checklists are curated for self-study reference.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "Privacy & Data Safety: No account, no ads, and no tracking SDKs. Your bookmarks, folders, notes, mistakes, syllabus progress, and focus logs stay strictly on your device.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            item { Spacer(modifier = Modifier.height(16.dp)) }
+        }
+    }
+
+    if (showNewFolderDialog) {
+        AlertDialog(
+            onDismissRequest = { showNewFolderDialog = false },
+            title = { Text("Create Study Folder") },
+            text = {
+                OutlinedTextField(
+                    value = newFolderName,
+                    onValueChange = { newFolderName = it },
+                    label = { Text("Folder name (e.g. RPSC Revision)") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val trimmed = newFolderName.trim()
+                        if (trimmed.isNotEmpty()) {
+                            onAssignToFolder(trimmed, "__meta__::$trimmed", trimmed, "Folder")
+                            selectedFolderFilter = trimmed
+                            newFolderName = ""
+                        }
+                        showNewFolderDialog = false
+                    }
+                ) { Text("Create") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNewFolderDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    assigningItem?.let { target ->
+        AlertDialog(
+            onDismissRequest = { assigningItem = null },
+            title = { Text("Organize in Folder") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(target.title, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                    state.customFolders.forEach { folder ->
+                        val inside = state.folderItems.any { it.folderName == folder && it.itemKey == target.id }
+                        FilterChip(
+                            selected = inside,
+                            onClick = {
+                                if (inside) {
+                                    onRemoveFromFolder(folder, target.id)
+                                } else {
+                                    onAssignToFolder(folder, target.id, target.title, target.badge)
+                                }
+                            },
+                            label = { Text(if (inside) "✓ $folder" else "+ $folder") }
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { assigningItem = null }) { Text("Done") }
+            }
+        )
+    }
+}
