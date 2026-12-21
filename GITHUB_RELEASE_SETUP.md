@@ -26,17 +26,19 @@ In your GitHub repo go to **Settings → Secrets and variables → Actions → N
 | `RELEASE_STORE_PASSWORD` | Keystore password |
 | `RELEASE_KEY_PASSWORD` | Key password for alias `upload` |
 
-## 3. Trigger an Automated Signed Release
-- **By tag push:**
+## 3. Automated Signed Releases
+Releases build and publish automatically on:
+- **Every push to `main` / `master`:** Automatically reads `versionName` from `app/build.gradle.kts` (currently `v2.0.0`) and publishes/updates the latest GitHub Release.
+- **Tag push:**
   ```bash
-  git tag v1.0.0
-  git push origin v1.0.0
+  git tag v2.0.0
+  git push origin v2.0.0
   ```
-- **Or manually:** Open **Actions → Build Signed APK & Release → Run workflow**, enter a tag (e.g. `v1.0.0`), and click **Run workflow**.
+- **Manual run:** Open **Actions → Build Signed APK & Release → Run workflow** (leave tag blank to auto-use `versionName`).
 
-The workflow works right away:
-- **Without secrets yet:** Builds and publishes a verified, temporary CI-signed `DailyPulse-<tag>.apk` for direct testing (no Google Play AAB so you don't accidentally upload a one-time key).
-- **With the 3 secrets above:** Builds and publishes both your permanent, Play-ready `DailyPulse-<tag>.apk` and `DailyPulse-<tag>.aab` attached to a new **GitHub Release**.
+Behavior:
+- **Without secrets set:** Automatically generates an ephemeral PKCS12 CI keystore (`alias = upload`), signs and verifies `DailyPulse-<tag>.apk`, and publishes it to GitHub Releases so builds always succeed.
+- **With the 3 secrets above:** Uses your persistent upload keystore and publishes both `DailyPulse-<tag>.apk` (for seamless in-app over-install updates) and `DailyPulse-<tag>.aab` (for Google Play Store).
 
 ## 4. Google Play Console Compliance Checklist
 - **App title:** `DailyPulse` (10 chars, no emojis/buzzwords/ALL CAPS).

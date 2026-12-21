@@ -2,14 +2,17 @@ name: Build Signed APK & Release
 
 on:
   push:
+    branches:
+      - "main"
+      - "master"
     tags:
       - "v*"
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Release tag (e.g. v1.0.0)"
-        required: true
-        default: "v1.0.0"
+        description: "Release tag (leave blank to auto-use app versionName, e.g. v2.0.0)"
+        required: false
+        default: ""
       release_notes:
         description: "Optional release notes"
         required: false
@@ -17,6 +20,10 @@ on:
 
 permissions:
   contents: write
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-and-release:
@@ -30,13 +37,20 @@ jobs:
       - name: Determine release tag
         id: meta
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          GRADLE_VER=$(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' app/build.gradle.kts | head -n 1)
+          if [ -z "$GRADLE_VER" ]; then
+            GRADLE_VER="1.0.0"
+          fi
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ github.event.inputs.release_tag }}" ]; then
             TAG="${{ github.event.inputs.release_tag }}"
-          else
+          elif [ "${{ github.ref_type }}" = "tag" ]; then
             TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="v${GRADLE_VER}"
           fi
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "Release tag: ${TAG}"
+          echo "version=${GRADLE_VER}" >> "$GITHUB_OUTPUT"
+          echo "Release tag: ${TAG} (versionName=${GRADLE_VER})"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v5
@@ -50,6 +64,16 @@ jobs:
       - name: Ensure gradlew is executable
         run: chmod +x gradlew
 
+      - name: Accept Android SDK licenses
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          if [ -n "$SDK_ROOT" ]; then
+            SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" -name "sdkmanager" 2>/dev/null | sort -V | tail -n 1)
+            if [ -n "$SDKMANAGER" ]; then
+              yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+            fi
+          fi
+
       - name: Prepare signing keystore
         id: signing
         env:
@@ -59,14 +83,17 @@ jobs:
         run: |
           KEYSTORE_FILE="${{ github.workspace }}/my-upload-key.jks"
           if [ -n "$RELEASE_KEYSTORE_BASE64" ] && [ -n "$RELEASE_STORE_PASSWORD" ] && [ -n "$RELEASE_KEY_PASSWORD" ]; then
+            echo "::add-mask::${RELEASE_STORE_PASSWORD}"
+            echo "::add-mask::${RELEASE_KEY_PASSWORD}"
             echo "Using persistent upload keystore from GitHub Secrets."
-            printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
+            printf '%s' "$RELEASE_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_FILE"
+            keytool -list -keystore "$KEYSTORE_FILE" -storepass "$RELEASE_STORE_PASSWORD" -alias upload > /dev/null
             echo "KEYSTORE_PATH=${KEYSTORE_FILE}" >> "$GITHUB_ENV"
             echo "STORE_PASSWORD=${RELEASE_STORE_PASSWORD}" >> "$GITHUB_ENV"
             echo "KEY_PASSWORD=${RELEASE_KEY_PASSWORD}" >> "$GITHUB_ENV"
             echo "mode=persistent" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::GitHub upload keystore secrets not set yet — generating a temporary CI keystore for this release APK. For Google Play Store uploads and seamless future updates, add RELEASE_KEYSTORE_BASE64, RELEASE_STORE_PASSWORD, and RELEASE_KEY_PASSWORD in Repository Settings → Secrets and variables → Actions."
+            echo "No upload keystore secrets set — generating an ephemeral CI keystore so this signed release APK still succeeds."
             TEMP_PASS=$(openssl rand -hex 24)
             echo "::add-mask::${TEMP_PASS}"
             keytool -genkeypair -noprompt \
@@ -86,6 +113,8 @@ jobs:
           fi
 
       - name: Build signed release APK (and AAB for persistent signing)
+        env:
+          GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8"
         run: |
           if [ "${{ steps.signing.outputs.mode }}" = "persistent" ]; then
             ./gradlew :app:assembleRelease :app:bundleRelease --stacktrace --no-daemon
@@ -102,7 +131,11 @@ jobs:
             echo "::error::Expected release APK output not found."
             exit 1
           fi
-          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          APKSIGNER=""
+          if [ -n "$SDK_ROOT" ]; then
+            APKSIGNER=$(find "$SDK_ROOT/build-tools" -name "apksigner" 2>/dev/null | sort -V | tail -n 1)
+          fi
           if [ -n "$APKSIGNER" ]; then
             "$APKSIGNER" verify --verbose "$APK_SRC"
           fi
@@ -122,19 +155,21 @@ jobs:
               echo "dist/DailyPulse-${TAG}.aab"
               echo "EOF"
             } >> "$GITHUB_OUTPUT"
-            echo "summary=Signed with your persistent upload keystore (includes APK + Play Store AAB)." >> "$GITHUB_OUTPUT"
+            echo "summary=Signed with your persistent upload keystore (includes APK + Play Store AAB for seamless in-app over-install updates)." >> "$GITHUB_OUTPUT"
           else
             echo "files=dist/DailyPulse-${TAG}.apk" >> "$GITHUB_OUTPUT"
-            echo "summary=Signed with a temporary CI keystore for direct install testing. Add RELEASE_KEYSTORE_BASE64, RELEASE_STORE_PASSWORD, and RELEASE_KEY_PASSWORD secrets to produce permanent Play Store AAB + updatable APKs." >> "$GITHUB_OUTPUT"
+            echo "summary=Signed with an ephemeral CI keystore so builds succeed immediately. Add RELEASE_KEYSTORE_BASE64, RELEASE_STORE_PASSWORD, and RELEASE_KEY_PASSWORD secrets for permanent Play Store AABs and seamless over-install updates." >> "$GITHUB_OUTPUT"
           fi
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           name: "DailyPulse ${{ steps.meta.outputs.tag }}"
+          make_latest: "true"
           body: |
-            ${{ github.event.inputs.release_notes || 'Automated signed release built with GitHub Actions.' }}
+            ${{ github.event.inputs.release_notes || 'Automated signed release built and published via GitHub Actions.' }}
 
             **Signing:** ${{ steps.artifacts.outputs.summary }}
           generate_release_notes: true
