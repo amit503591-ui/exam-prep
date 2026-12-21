@@ -64,6 +64,7 @@ import com.example.ui.state.MainUiState
 import com.example.ui.state.StudyFilters
 import com.example.ui.theme.LocalAccents
 import com.example.util.LocalAppStrings
+import com.example.util.translateLabel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -152,7 +153,7 @@ fun CurrentAffairsScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(strings.affairsTitle, style = MaterialTheme.typography.headlineLarge)
                     Text(
-                        text = "${filtered.size} one-liners · ${state.selectedPeriod.label} view",
+                        text = "${filtered.size} ${strings.itemsLabel} · ${strings.translateLabel(state.selectedPeriod.label)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -195,7 +196,7 @@ fun CurrentAffairsScreen(
                         ),
                         modifier = Modifier.testTag("period_${period.name.lowercase()}")
                     ) {
-                        Text(period.label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                        Text(strings.translateLabel(period.label), style = MaterialTheme.typography.labelLarge, maxLines = 1)
                     }
                 }
             }
@@ -214,7 +215,7 @@ fun CurrentAffairsScreen(
             SearchInputField(
                 query = state.searchQuery,
                 onQueryChange = onQueryChange,
-                placeholder = "Search one-liners, topics, dates…",
+                placeholder = if (strings.isHindi) "वन-लाइनर, विषय, तिथि खोजें…" else "Search one-liners, topics, dates…",
                 modifier = Modifier.padding(horizontal = 16.dp),
                 testTag = "affairs_search_input"
             )
@@ -227,8 +228,8 @@ fun CurrentAffairsScreen(
             item {
                 EmptyStateCard(
                     icon = Icons.Outlined.Newspaper,
-                    title = "No matching one-liners",
-                    message = "Try changing the date, exam, or category filter."
+                    title = strings.noResults,
+                    message = if (strings.isHindi) "तिथि, परीक्षा या श्रेणी फ़िल्टर बदलकर देखें।" else "Try changing the date, exam, or category filter."
                 )
             }
         } else {
@@ -252,7 +253,7 @@ fun CurrentAffairsScreen(
                                 .background(MaterialTheme.colorScheme.surfaceContainer)
                                 .padding(horizontal = 8.dp, vertical = 2.dp)
                         ) {
-                            Text("${groupItems.size} notes", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("${groupItems.size} ${strings.itemsLabel}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }

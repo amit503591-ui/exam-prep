@@ -95,6 +95,7 @@ fun PaperPracticeScreen(
     BackHandler { onClose() }
     val accents = LocalAccents.current
     var showPaletteSheet by remember { mutableStateOf(false) }
+    var omrGridMode by remember { mutableStateOf(false) }
     val paper = session.paper
     val question = session.questions[session.currentIndex]
     val selectedOption = session.selectedAnswers[question.id]
@@ -171,6 +172,16 @@ fun PaperPracticeScreen(
                 }
             }
             if (!session.isSubmitted) {
+                TextButton(
+                    onClick = { omrGridMode = !omrGridMode },
+                    modifier = Modifier.testTag("toggle_omr_mode_button")
+                ) {
+                    Text(
+                        text = if (omrGridMode) "Card" else "OMR",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = accents.teal
+                    )
+                }
                 IconButton(
                     onClick = { showPaletteSheet = true },
                     modifier = Modifier.testTag("open_palette_sheet_button")
@@ -401,6 +412,67 @@ fun PaperPracticeScreen(
                         }
                     }
                 }
+            } else if (omrGridMode && !session.isSubmitted) {
+                EditorialCard {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("Interactive OMR Bubble Sheet", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            TagPill(
+                                text = "${session.selectedAnswers.size}/${session.questions.size} filled",
+                                containerColor = accents.tealSoft,
+                                contentColor = accents.tealInk
+                            )
+                        }
+                        session.questions.forEachIndexed { qIdx, qItem ->
+                            val pickedIdx = session.selectedAnswers[qItem.id]
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "Q${qIdx + 1}",
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    modifier = Modifier
+                                        .width(44.dp)
+                                        .clickable {
+                                            onGoToQuestion(qIdx)
+                                            omrGridMode = false
+                                        }
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    labels.forEachIndexed { optIdx, lbl ->
+                                        val isPicked = pickedIdx == optIdx
+                                        Box(
+                                            modifier = Modifier
+                                                .size(38.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    if (isPicked) MaterialTheme.colorScheme.primary
+                                                    else MaterialTheme.colorScheme.surfaceContainer
+                                                )
+                                                .clickable { onSelectOption(qItem.id, optIdx) },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = lbl,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (isPicked) MaterialTheme.colorScheme.onPrimary
+                                                else MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             } else {
                 val isFlaggedNow = question.id in session.flaggedQuestions
                 EditorialCard {
@@ -459,6 +531,7 @@ fun PaperPracticeScreen(
                 }
             }
 
+            if (!omrGridMode || session.isSubmitted) {
             options.forEachIndexed { idx, optionText ->
                 val isSelected = selectedOption == idx
                 val isCorrect = idx == question.correctIndex
@@ -523,9 +596,10 @@ fun PaperPracticeScreen(
                         }
                     }
                 }
-            }
+            } // end options loop
+            } // end if (!omrGridMode || session.isSubmitted)
 
-            if (!session.isSubmitted && !paper.isMockTest) {
+            if (!omrGridMode && !session.isSubmitted && !paper.isMockTest) {
                 TextButton(
                     onClick = { onToggleReveal(question.id) },
                     modifier = Modifier.align(Alignment.Start)

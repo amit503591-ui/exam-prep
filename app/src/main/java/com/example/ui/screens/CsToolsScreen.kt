@@ -47,7 +47,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.ui.components.CpuSchedulerTab
+import com.example.ui.components.SqlSandboxTab
 import com.example.ui.theme.LocalAccents
+import com.example.util.LocalAppStrings
 import kotlin.math.pow
 
 @Composable
@@ -58,7 +61,7 @@ fun CsToolsScreen(
 ) {
     BackHandler { onBack() }
     val accents = LocalAccents.current
-    val tabs = listOf("Base Conv.", "IPv4 Subnet", "Logic Gates", "Grammar Quiz")
+    val tabs = listOf("Base Conv.", "IPv4 Subnet", "Logic Gates", "SQL Lab", "CPU Sched.", "Grammar Quiz")
     var selectedTab by remember { mutableIntStateOf(0) }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -72,7 +75,7 @@ fun CsToolsScreen(
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
             }
             Column {
-                Text("CS & Grammar Tools", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(LocalAppStrings.current.csToolsTitle, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(
                     "Offline RPSC Computer Instructor calculators & quiz drills",
                     style = MaterialTheme.typography.labelSmall,
@@ -108,6 +111,8 @@ fun CsToolsScreen(
                     0 -> BaseConverterCard()
                     1 -> SubnetCalculatorCard()
                     2 -> LogicGateSimulatorCard()
+                    3 -> SqlSandboxTab()
+                    4 -> CpuSchedulerTab()
                     else -> GrammarDrillsCard(onStartGrammarQuiz = onStartGrammarQuiz)
                 }
             }

@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.example.ui.state.MainUiState
 import com.example.ui.theme.LocalAccents
+import com.example.util.LocalAppStrings
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -83,7 +84,7 @@ fun PlannerScreen(
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
             }
             Column {
-                Text("Study Planner & Focus", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(LocalAppStrings.current.plannerTitle, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(
                     "Track syllabus completion & log Pomodoro focus sessions",
                     style = MaterialTheme.typography.labelSmall,

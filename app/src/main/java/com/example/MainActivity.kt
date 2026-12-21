@@ -27,6 +27,8 @@ import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Newspaper
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -39,6 +41,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -58,17 +61,26 @@ import com.example.ui.components.AudioBriefBar
 import com.example.ui.components.NoteEditorDialog
 import com.example.ui.components.TargetExamDialog
 import com.example.ui.screens.AnalyticsAndMistakesScreen
+import com.example.ui.screens.AudioQuizScreen
 import com.example.ui.screens.BookmarksAndSettingsScreen
 import com.example.ui.screens.CsToolsScreen
 import com.example.ui.screens.CurrentAffairsScreen
+import com.example.ui.screens.CustomDeckScreen
 import com.example.ui.screens.CustomMockSheet
+import com.example.ui.screens.DailyPlanScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.FlashcardsScreen
 import com.example.ui.screens.GlobalSearchScreen
+import com.example.ui.screens.JobVacanciesScreen
+import com.example.ui.screens.OmrReaderScreen
+import com.example.ui.screens.CoursesSyllabusScreen
 import com.example.ui.screens.PaperPracticeScreen
 import com.example.ui.screens.PapersScreen
 import com.example.ui.screens.PlannerScreen
+import com.example.ui.screens.QuotesAlmanacScreen
+import com.example.ui.screens.SchoolBooksScreen
 import com.example.ui.screens.StudyHubScreen
+import com.example.ui.screens.VaultBrowserScreen
 import com.example.ui.state.AffairPeriod
 import com.example.ui.state.AppTab
 import com.example.ui.state.MainUiState
@@ -109,8 +121,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntentTab(intent: Intent?) {
-        if (intent?.getStringExtra("open_tab") == "affairs") {
-            viewModel.selectTab(AppTab.AFFAIRS)
+        when (intent?.getStringExtra("open_tab")) {
+            "affairs" -> viewModel.selectTab(AppTab.AFFAIRS)
+            "daily_quiz" -> viewModel.startDailyCurrentAffairsQuiz()
+            "omr_reader" -> viewModel.setShowOmrReader(true)
+            "cs_tools" -> viewModel.setShowCsTools(true)
+            "planner" -> viewModel.setShowPlanner(true)
+            "jobs" -> viewModel.setShowJobVacancies(true)
         }
     }
 }
@@ -148,7 +165,16 @@ private fun DailyPulseRoot(
         !state.showAnalytics &&
         !state.showGlobalSearch &&
         !state.showCsTools &&
-        !state.showPlanner
+        !state.showPlanner &&
+        !state.showOmrReader &&
+        !state.showCustomDecks &&
+        !state.showAudioQuiz &&
+        !state.showDailyPlan &&
+        !state.showJobVacancies &&
+        !state.showSchoolBooks &&
+        !state.showCourseSyllabus &&
+        !state.showQuotesAlmanac &&
+        !state.showVaultBrowser
 
     if (showChrome && state.selectedTab != AppTab.HOME) {
         BackHandler { viewModel.selectTab(AppTab.HOME) }
@@ -234,6 +260,100 @@ private fun DailyPulseRoot(
                                 modifier = contentModifier
                             )
                         }
+                        state.showOmrReader -> {
+                            OmrReaderScreen(
+                                papers = state.questionPapers,
+                                onLoadPaperAnswerKey = viewModel::loadPaperAnswerKey,
+                                onBack = { viewModel.setShowOmrReader(false) },
+                                modifier = contentModifier
+                            )
+                        }
+                        state.showCustomDecks -> {
+                            CustomDeckScreen(
+                                cards = state.customCards,
+                                onBack = { viewModel.setShowCustomDecks(false) },
+                                onSaveCard = viewModel::saveCustomCard,
+                                onImportCards = viewModel::importCustomCards,
+                                onDeleteCard = viewModel::deleteCustomCard,
+                                onPracticeCustomMcqs = viewModel::practiceCustomMcqs,
+                                modifier = contentModifier
+                            )
+                        }
+                        state.showAudioQuiz -> {
+                            AudioQuizScreen(
+                                quizState = state.audioQuizState,
+                                papers = state.questionPapers,
+                                mistakeCount = state.mistakes.size,
+                                savedMcqCount = state.bookmarkedMcqs.size,
+                                onBack = { viewModel.setShowAudioQuiz(false) },
+                                onStartSource = viewModel::startAudioQuizSource,
+                                onSetPauseDuration = viewModel::setAudioQuizPauseDuration,
+                                onTogglePause = viewModel::toggleAudioQuizPause,
+                                onPrev = viewModel::skipAudioQuizPrev,
+                                onNext = viewModel::skipAudioQuizNext,
+                                onStop = viewModel::stopAudioQuiz,
+                                onGradeCurrent = viewModel::gradeAudioQuizItem,
+                                modifier = contentModifier
+                            )
+                        }
+                        state.showDailyPlan -> {
+                            DailyPlanScreen(
+                                state = state,
+                                onBack = { viewModel.setShowDailyPlan(false) },
+                                onOpenFlashcards = { viewModel.setShowFlashcards(true) },
+                                onPracticeMistakes = viewModel::startMistakesDrill,
+                                onOpenDailyAffairs = { viewModel.openAffairsWithPeriod(AffairPeriod.DAILY) },
+                                onToggleSyllabus = viewModel::toggleSyllabusItem,
+                                onOpenAudioQuiz = { viewModel.setShowAudioQuiz(true) },
+                                onOpenOmrReader = { viewModel.setShowOmrReader(true) },
+                                onStartDailyQuiz = viewModel::startDailyCurrentAffairsQuiz,
+                                modifier = contentModifier
+                            )
+                        }
+                        state.showJobVacancies -> {
+                            JobVacanciesScreen(
+                                vacancies = state.jobVacancies,
+                                onToggleBookmark = { viewModel.toggleJobBookmark(it.id, it.isBookmarked) },
+                                onBack = { viewModel.setShowJobVacancies(false) },
+                                modifier = contentModifier
+                            )
+                        }
+                        state.showSchoolBooks -> {
+                            SchoolBooksScreen(
+                                totalCount = state.libraryCounts.schoolCount,
+                                onQuery = viewModel::querySchoolBooks,
+                                onToggleBookmark = viewModel::toggleLibraryBookmark,
+                                onBack = { viewModel.setShowSchoolBooks(false) },
+                                modifier = contentModifier
+                            )
+                        }
+                        state.showCourseSyllabus -> {
+                            CoursesSyllabusScreen(
+                                totalCount = state.libraryCounts.courseCount,
+                                onQuery = viewModel::queryCourseSyllabus,
+                                onToggleBookmark = viewModel::toggleLibraryBookmark,
+                                onBack = { viewModel.setShowCourseSyllabus(false) },
+                                modifier = contentModifier
+                            )
+                        }
+                        state.showQuotesAlmanac -> {
+                            QuotesAlmanacScreen(
+                                onLoadQuotes = viewModel::loadAllQuotes,
+                                onLoadAlmanac = viewModel::loadAlmanacByMonth,
+                                onToggleBookmark = viewModel::toggleLibraryBookmark,
+                                onBack = { viewModel.setShowQuotesAlmanac(false) },
+                                modifier = contentModifier
+                            )
+                        }
+                        state.showVaultBrowser -> {
+                            VaultBrowserScreen(
+                                totalCount = state.totalVaultItems,
+                                onQuery = viewModel::queryVaultItems,
+                                onToggleBookmark = viewModel::toggleLibraryBookmark,
+                                onBack = { viewModel.setShowVaultBrowser(false) },
+                                modifier = contentModifier
+                            )
+                        }
                         state.showFlashcards -> {
                             FlashcardsScreen(
                                 state = state,
@@ -266,6 +386,8 @@ private fun DailyPulseRoot(
                                 onEditTargetExam = { showTargetExamDialog = true },
                                 onExportWeeklyPdf = { viewModel.exportPdfDigest(AffairPeriod.WEEKLY) },
                                 onExportMonthlyPdf = { viewModel.exportPdfDigest(AffairPeriod.MONTHLY) },
+                                onExportBackup = viewModel::exportBackupJson,
+                                onImportBackup = viewModel::importBackupJson,
                                 onSyncNow = viewModel::syncDailyAffairs,
                                 onAssignToFolder = viewModel::assignBookmarkToFolder,
                                 onRemoveFromFolder = viewModel::removeBookmarkFromFolder,
@@ -276,6 +398,11 @@ private fun DailyPulseRoot(
                                 onRemoveStateExamBookmark = { id -> viewModel.toggleStateExamBookmark(id, true) },
                                 onRemoveScienceBookmark = { id -> viewModel.toggleScienceBookmark(id, true) },
                                 onRemoveMathBookmark = { id -> viewModel.toggleMathBookmark(id, true) },
+                                onRemoveJobBookmark = { id -> viewModel.toggleJobBookmark(id, true) },
+                                onSaveUpdateSettings = viewModel::saveUpdateSettings,
+                                onCheckForUpdate = { slug -> viewModel.checkForAppUpdate(slug, isAutoCheck = false) },
+                                onDownloadAndInstallUpdate = viewModel::downloadAndInstallUpdate,
+                                onInstallDownloadedApk = viewModel::installDownloadedApk,
                                 modifier = contentModifier
                             )
                         }
@@ -295,6 +422,15 @@ private fun DailyPulseRoot(
                                 onOpenGlobalSearch = { viewModel.setShowGlobalSearch(true) },
                                 onOpenCsTools = { viewModel.setShowCsTools(true) },
                                 onOpenPlanner = { viewModel.setShowPlanner(true) },
+                                onOpenOmrReader = { viewModel.setShowOmrReader(true) },
+                                onOpenCustomDecks = { viewModel.setShowCustomDecks(true) },
+                                onOpenAudioQuiz = { viewModel.setShowAudioQuiz(true) },
+                                onOpenDailyPlan = { viewModel.setShowDailyPlan(true) },
+                                onOpenJobVacancies = { viewModel.setShowJobVacancies(true) },
+                                onOpenSchoolBooks = { viewModel.setShowSchoolBooks(true) },
+                                onOpenCourseSyllabus = { viewModel.setShowCourseSyllabus(true) },
+                                onOpenQuotesAlmanac = { viewModel.setShowQuotesAlmanac(true) },
+                                onOpenVaultBrowser = { viewModel.setShowVaultBrowser(true) },
                                 onStartAudioBrief = { viewModel.startAudioBrief(state.currentAffairs) },
                                 onToggleLanguage = {
                                     val next = if (state.preferences.languageCode == "hi") "en" else "hi"
@@ -383,6 +519,28 @@ private fun DailyPulseRoot(
             onSave = { name, dateIso ->
                 showTargetExamDialog = false
                 viewModel.setTargetExam(name, dateIso)
+            }
+        )
+    }
+
+    val updRelease = state.updateState.releaseInfo
+    if (state.updateState.showUpdateDialog && updRelease != null && updRelease.isUpdateAvailable) {
+        val strings = LocalAppStrings.current
+        AlertDialog(
+            onDismissRequest = viewModel::dismissUpdateDialog,
+            title = { Text("${strings.updateAvailableTitle}: ${updRelease.tagName}") },
+            text = {
+                Text("${strings.releaseNotesLabel}:\n${updRelease.releaseNotes.take(400)}\n\n${strings.updateSideloadNote}")
+            },
+            confirmButton = {
+                Button(onClick = viewModel::downloadAndInstallUpdate) {
+                    Text(strings.updateNow)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissUpdateDialog) {
+                    Text(strings.updateLater)
+                }
             }
         )
     }

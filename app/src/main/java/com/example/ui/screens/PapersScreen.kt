@@ -52,6 +52,7 @@ import com.example.ui.state.MainUiState
 import com.example.ui.state.PapersMode
 import com.example.ui.state.StudyFilters
 import com.example.ui.theme.LocalAccents
+import com.example.util.LocalAppStrings
 
 @Composable
 fun PapersScreen(
@@ -65,6 +66,7 @@ fun PapersScreen(
     modifier: Modifier = Modifier
 ) {
     val accents = LocalAccents.current
+    val strings = LocalAppStrings.current
     val filteredPapers = remember(state.questionPapers, state.selectedPapersMode, state.selectedPaperExam) {
         val wantMock = state.selectedPapersMode == PapersMode.MOCK_TESTS
         state.questionPapers.filter {
@@ -84,15 +86,15 @@ fun PapersScreen(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = if (state.selectedPapersMode == PapersMode.MOCK_TESTS) "Mock Tests" else "Old Question Papers",
+                    text = if (state.selectedPapersMode == PapersMode.MOCK_TESTS) strings.mockTests else strings.oldPapers,
                     style = MaterialTheme.typography.headlineLarge,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
                     text = if (state.selectedPapersMode == PapersMode.MOCK_TESTS) {
-                        "${state.mockTestsCount} timed pattern tests with real negative marking"
+                        "${state.mockTestsCount} ${strings.mockTests} · ${state.questionPapers.filter { it.isMockTest }.sumOf { it.questionCount }} ${strings.questionsLabel}"
                     } else {
-                        "${state.oldPapersCount} past sets including UPPSC, BPSC & RPSC"
+                        "${state.oldPapersCount} ${strings.oldPapers} · ${state.questionPapers.filter { !it.isMockTest }.sumOf { it.questionCount }} ${strings.questionsLabel}"
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -124,7 +126,7 @@ fun PapersScreen(
                         modifier = Modifier.testTag("papers_mode_${mode.name.lowercase()}")
                     ) {
                         Text(
-                            text = if (mode == PapersMode.MOCK_TESTS) "Mock Tests (${state.mockTestsCount})" else "Old Papers (${state.oldPapersCount})",
+                            text = if (mode == PapersMode.MOCK_TESTS) "${strings.mockTests} (${state.mockTestsCount})" else "${strings.oldPapers} (${state.oldPapersCount})",
                             style = MaterialTheme.typography.labelLarge,
                             maxLines = 1
                         )
@@ -155,7 +157,7 @@ fun PapersScreen(
                 ) {
                     Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Custom Mock", maxLines = 1)
+                    Text(strings.customMock, maxLines = 1)
                 }
                 Button(
                     onClick = onOpenAnalytics,
@@ -170,7 +172,7 @@ fun PapersScreen(
                         .testTag("open_mistakes_button")
                 ) {
                     Text(
-                        text = if (state.mistakes.isNotEmpty()) "Mistakes (${state.mistakes.size})" else "Analytics",
+                        text = if (state.mistakes.isNotEmpty()) "${strings.mistakeBook} (${state.mistakes.size})" else strings.analytics,
                         maxLines = 1
                     )
                 }
@@ -215,6 +217,7 @@ private fun PaperCard(
     modifier: Modifier = Modifier
 ) {
     val accents = LocalAccents.current
+    val strings = LocalAppStrings.current
     EditorialCard(modifier = modifier) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -315,13 +318,13 @@ private fun PaperCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 MetricBadge(
-                    label = "Qs",
+                    label = strings.questionsLabel,
                     value = "${paper.questionCount}",
                     color = MaterialTheme.colorScheme.onSurface,
                     backgroundColor = MaterialTheme.colorScheme.surfaceContainer
                 )
                 MetricBadge(
-                    label = "Marks",
+                    label = strings.marksLabel,
                     value = "${paper.totalMarks}",
                     color = MaterialTheme.colorScheme.onSurface,
                     backgroundColor = MaterialTheme.colorScheme.surfaceContainer
@@ -393,9 +396,8 @@ private fun PaperCard(
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = when {
-                            paper.attempts > 0 -> "Reattempt"
-                            paper.isMockTest -> "Start Mock"
-                            else -> "Practice"
+                            paper.attempts > 0 -> strings.retakeTest
+                            else -> strings.startTest
                         },
                         style = MaterialTheme.typography.labelLarge
                     )

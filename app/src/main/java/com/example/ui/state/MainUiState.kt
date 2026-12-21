@@ -3,20 +3,39 @@ package com.example.ui.state
 import com.example.data.local.AttemptHistoryEntity
 import com.example.data.local.BookmarkedMcqEntity
 import com.example.data.local.CurrentAffairEntity
+import com.example.data.local.CustomCardEntity
 import com.example.data.local.FlashcardReviewEntity
 import com.example.data.local.MathFormulaEntity
 import com.example.data.local.MistakeQuestionEntity
 import com.example.data.local.PaperQuestionEntity
 import com.example.data.local.PersonalNoteEntity
 import com.example.data.local.QuestionPaperEntity
+import com.example.data.local.QuestionTelemetryEntity
 import com.example.data.local.ScienceNoteEntity
 import com.example.data.local.StateExamNoteEntity
 import com.example.data.local.StaticGkEntity
 import com.example.data.local.StudyFolderItemEntity
 import com.example.data.local.StudySessionEntity
 import com.example.data.local.SyllabusItemEntity
+import com.example.data.local.JobVacancyEntity
+import com.example.data.local.LibraryCounts
+import com.example.data.local.StudyLibraryEntity
 import com.example.data.local.UserPreferences
+import com.example.util.AppReleaseInfo
+import com.example.util.AudioQuizState
 import com.example.util.TtsPlaybackState
+import java.io.File
+
+data class AppUpdateUiState(
+    val isChecking: Boolean = false,
+    val isDownloading: Boolean = false,
+    val downloadProgressPct: Int = 0,
+    val releaseInfo: AppReleaseInfo? = null,
+    val statusMessage: String? = null,
+    val downloadedApkFile: File? = null,
+    val needsInstallPermission: Boolean = false,
+    val showUpdateDialog: Boolean = false
+)
 
 enum class AppTab(val label: String) {
     HOME("Home"),
@@ -109,6 +128,15 @@ data class MainUiState(
     val showGlobalSearch: Boolean = false,
     val showCsTools: Boolean = false,
     val showPlanner: Boolean = false,
+    val showOmrReader: Boolean = false,
+    val showCustomDecks: Boolean = false,
+    val showAudioQuiz: Boolean = false,
+    val showDailyPlan: Boolean = false,
+    val showJobVacancies: Boolean = false,
+    val showSchoolBooks: Boolean = false,
+    val showCourseSyllabus: Boolean = false,
+    val showQuotesAlmanac: Boolean = false,
+    val showVaultBrowser: Boolean = false,
     val showCustomMockBuilder: Boolean = false,
     val editingNoteTarget: EditingNoteTarget? = null,
     val selectedPeriod: AffairPeriod = AffairPeriod.DAILY,
@@ -140,9 +168,19 @@ data class MainUiState(
     val syllabusItems: List<SyllabusItemEntity> = emptyList(),
     val studySessions: List<StudySessionEntity> = emptyList(),
     val bookmarkedMcqs: Map<String, BookmarkedMcqEntity> = emptyMap(),
+    val customCards: List<CustomCardEntity> = emptyList(),
+    val questionTelemetry: List<QuestionTelemetryEntity> = emptyList(),
+    val jobVacancies: List<JobVacancyEntity> = emptyList(),
+    val libraryCounts: LibraryCounts = LibraryCounts(),
+    val libraryBookmarkCount: Int = 0,
+    val dailyQuote: StudyLibraryEntity? = null,
+    val todayAlmanacItems: List<StudyLibraryEntity> = emptyList(),
+    val feedSourceNames: List<String> = emptyList(),
     val activePaperSession: ActivePaperSession? = null,
     val preferences: UserPreferences = UserPreferences(),
     val ttsState: TtsPlaybackState = TtsPlaybackState(),
+    val audioQuizState: AudioQuizState = AudioQuizState(),
+    val updateState: AppUpdateUiState = AppUpdateUiState(),
     val isOffline: Boolean = false
 ) {
     val totalBookmarks: Int
@@ -151,7 +189,18 @@ data class MainUiState(
             stateExamNotes.count { it.isBookmarked } +
             scienceNotes.count { it.isBookmarked } +
             mathFormulas.count { it.isBookmarked } +
+            jobVacancies.count { it.isBookmarked } +
+            libraryBookmarkCount +
             bookmarkedMcqs.size
+
+    val activeJobsCount: Int
+        get() = jobVacancies.count { it.status == "Active" || it.status == "Closing Soon" }
+
+    val totalVaultItems: Int
+        get() = currentAffairs.size + staticGk.size + stateExamNotes.size +
+            scienceNotes.size + mathFormulas.size + jobVacancies.size +
+            questionPapers.sumOf { it.questionCount } +
+            libraryCounts.totalCount
 
     val customFolders: List<String>
         get() = (StudyFilters.defaultStudyFolders + folderItems.map { it.folderName }).distinct()

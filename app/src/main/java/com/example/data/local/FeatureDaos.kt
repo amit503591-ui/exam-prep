@@ -41,6 +41,9 @@ interface SyllabusDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAllIgnore(items: List<SyllabusItemEntity>)
 
+    @Query("SELECT COUNT(*) FROM syllabus_items")
+    suspend fun count(): Int
+
     @Query("UPDATE syllabus_items SET isCompleted = :completed, updatedAtMillis = :updatedAt WHERE itemId = :itemId")
     suspend fun setCompleted(itemId: String, completed: Boolean, updatedAt: Long)
 }

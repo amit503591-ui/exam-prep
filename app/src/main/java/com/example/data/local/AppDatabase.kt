@@ -23,9 +23,13 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         StudyFolderItemEntity::class,
         SyllabusItemEntity::class,
         StudySessionEntity::class,
-        BookmarkedMcqEntity::class
+        BookmarkedMcqEntity::class,
+        CustomCardEntity::class,
+        QuestionTelemetryEntity::class,
+        JobVacancyEntity::class,
+        StudyLibraryEntity::class
     ],
-    version = 4,
+    version = 7,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -43,6 +47,10 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun syllabusDao(): SyllabusDao
     abstract fun studySessionDao(): StudySessionDao
     abstract fun bookmarkedMcqDao(): BookmarkedMcqDao
+    abstract fun customCardDao(): CustomCardDao
+    abstract fun questionTelemetryDao(): QuestionTelemetryDao
+    abstract fun jobVacancyDao(): JobVacancyDao
+    abstract fun studyLibraryDao(): StudyLibraryDao
 
     companion object {
         @Volatile
@@ -123,6 +131,102 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `custom_cards` (
+                        `id` TEXT NOT NULL,
+                        `cardType` TEXT NOT NULL,
+                        `deck` TEXT NOT NULL,
+                        `frontOrQuestion` TEXT NOT NULL,
+                        `backOrExplanation` TEXT NOT NULL,
+                        `tip` TEXT NOT NULL,
+                        `optionA` TEXT NOT NULL,
+                        `optionB` TEXT NOT NULL,
+                        `optionC` TEXT NOT NULL,
+                        `optionD` TEXT NOT NULL,
+                        `correctIndex` INTEGER NOT NULL,
+                        `createdAtMillis` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `question_telemetry` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `questionId` TEXT NOT NULL,
+                        `subject` TEXT NOT NULL,
+                        `isCorrect` INTEGER NOT NULL,
+                        `timeSeconds` INTEGER NOT NULL,
+                        `timestampMillis` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `job_vacancies` (
+                        `id` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `organization` TEXT NOT NULL,
+                        `category` TEXT NOT NULL,
+                        `vacanciesCount` TEXT NOT NULL,
+                        `formStartDate` TEXT NOT NULL,
+                        `formLastDate` TEXT NOT NULL,
+                        `examDate` TEXT NOT NULL,
+                        `qualification` TEXT NOT NULL,
+                        `ageLimit` TEXT NOT NULL,
+                        `applicationFee` TEXT NOT NULL,
+                        `salaryScale` TEXT NOT NULL,
+                        `selectionProcess` TEXT NOT NULL,
+                        `notificationUrl` TEXT NOT NULL,
+                        `applyUrl` TEXT NOT NULL,
+                        `resultUrl` TEXT NOT NULL,
+                        `admitCardUrl` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `isBookmarked` INTEGER NOT NULL,
+                        `updatedAtMillis` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `study_library_items` (
+                        `id` TEXT NOT NULL,
+                        `hubType` TEXT NOT NULL,
+                        `boardOrUniv` TEXT NOT NULL,
+                        `levelOrClass` TEXT NOT NULL,
+                        `streamOrBranch` TEXT NOT NULL,
+                        `subject` TEXT NOT NULL,
+                        `titleEn` TEXT NOT NULL,
+                        `titleHi` TEXT NOT NULL,
+                        `bodyEn` TEXT NOT NULL,
+                        `bodyHi` TEXT NOT NULL,
+                        `metaTag` TEXT NOT NULL,
+                        `officialUrl` TEXT NOT NULL,
+                        `isBookmarked` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_study_library_items_hubType_boardOrUniv_levelOrClass` ON `study_library_items` (`hubType`, `boardOrUniv`, `levelOrClass`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_study_library_items_hubType_streamOrBranch` ON `study_library_items` (`hubType`, `streamOrBranch`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_study_library_items_hubType_isBookmarked` ON `study_library_items` (`hubType`, `isBookmarked`)")
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -130,7 +234,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "daily_pulse_db"
                 )
-                    .addMigrations(MIGRATION_3_4)
+                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                     .also { INSTANCE = it }

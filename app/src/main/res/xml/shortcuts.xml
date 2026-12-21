@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="daily_quiz"
+        android:shortcutShortLabel="@string/shortcut_daily_quiz">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.example.MainActivity"
+            android:targetPackage="com.aistudio.dailypulse.krmxpt">
+            <extra android:name="open_tab" android:value="daily_quiz" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="omr_reader"
+        android:shortcutShortLabel="@string/shortcut_omr_reader">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.example.MainActivity"
+            android:targetPackage="com.aistudio.dailypulse.krmxpt">
+            <extra android:name="open_tab" android:value="omr_reader" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="cs_tools"
+        android:shortcutShortLabel="@string/shortcut_cs_tools">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.example.MainActivity"
+            android:targetPackage="com.aistudio.dailypulse.krmxpt">
+            <extra android:name="open_tab" android:value="cs_tools" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="planner"
+        android:shortcutShortLabel="@string/shortcut_planner">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.example.MainActivity"
+            android:targetPackage="com.aistudio.dailypulse.krmxpt">
+            <extra android:name="open_tab" android:value="planner" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="govt_jobs"
+        android:shortcutShortLabel="@string/shortcut_govt_jobs">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.example.MainActivity"
+            android:targetPackage="com.aistudio.dailypulse.krmxpt">
+            <extra android:name="open_tab" android:value="jobs" />
+        </intent>
+    </shortcut>
+</shortcuts>

@@ -34,7 +34,10 @@ data class UserPreferences(
     val targetExamName: String = "UPSC Prelims",
     val targetExamDateIso: String = "2027-05-23",
     val fontScale: String = "normal",       // small, normal, large
-    val readingComfort: String = "default"  // default, sepia
+    val readingComfort: String = "default", // default, sepia
+    val updateRepoSlug: String = "amit503591-ui/exam-prep", // GitHub Releases updater default
+    val autoCheckUpdates: Boolean = true,
+    val lastUpdateCheckMillis: Long = 0L
 )
 
 class PreferencesManager(private val context: Context) {
@@ -55,6 +58,9 @@ class PreferencesManager(private val context: Context) {
         val TARGET_EXAM_DATE = stringPreferencesKey("target_exam_date_iso")
         val FONT_SCALE = stringPreferencesKey("font_scale")
         val READING_COMFORT = stringPreferencesKey("reading_comfort")
+        val UPDATE_REPO_SLUG = stringPreferencesKey("update_repo_slug")
+        val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
+        val LAST_UPDATE_CHECK_MILLIS = longPreferencesKey("last_update_check_millis")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.dailyPulsePrefs.data.map { prefs ->
@@ -77,7 +83,10 @@ class PreferencesManager(private val context: Context) {
             targetExamName = prefs[Keys.TARGET_EXAM_NAME] ?: "UPSC Prelims",
             targetExamDateIso = prefs[Keys.TARGET_EXAM_DATE] ?: "2027-05-23",
             fontScale = prefs[Keys.FONT_SCALE] ?: "normal",
-            readingComfort = prefs[Keys.READING_COMFORT] ?: "default"
+            readingComfort = prefs[Keys.READING_COMFORT] ?: "default",
+            updateRepoSlug = prefs[Keys.UPDATE_REPO_SLUG]?.takeIf { it.isNotBlank() } ?: "amit503591-ui/exam-prep",
+            autoCheckUpdates = prefs[Keys.AUTO_CHECK_UPDATES] ?: true,
+            lastUpdateCheckMillis = prefs[Keys.LAST_UPDATE_CHECK_MILLIS] ?: 0L
         )
     }
 
@@ -118,6 +127,17 @@ class PreferencesManager(private val context: Context) {
 
     suspend fun setReadingComfort(comfort: String) {
         context.dailyPulsePrefs.edit { it[Keys.READING_COMFORT] = comfort }
+    }
+
+    suspend fun setUpdateSettings(repoSlug: String, autoCheck: Boolean) {
+        context.dailyPulsePrefs.edit { prefs ->
+            prefs[Keys.UPDATE_REPO_SLUG] = repoSlug.trim()
+            prefs[Keys.AUTO_CHECK_UPDATES] = autoCheck
+        }
+    }
+
+    suspend fun recordUpdateCheck(timestampMillis: Long) {
+        context.dailyPulsePrefs.edit { it[Keys.LAST_UPDATE_CHECK_MILLIS] = timestampMillis }
     }
 
     suspend fun recordDailyStudyActivity(incrementRead: Boolean = true) {

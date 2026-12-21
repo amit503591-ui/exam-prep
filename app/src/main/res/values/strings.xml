@@ -6,4 +6,10 @@
     <string name="nav_affairs">Affairs</string>
     <string name="nav_study">Study</string>
     <string name="nav_papers">Papers</string>
+    <string name="widget_fact_label">DailyPulse Fact of the Day</string>
+    <string name="shortcut_daily_quiz">Daily Quiz</string>
+    <string name="shortcut_omr_reader">OMR Reader</string>
+    <string name="shortcut_cs_tools">CS &amp; SQL Lab</string>
+    <string name="shortcut_planner">Study Planner</string>
+    <string name="shortcut_govt_jobs">Govt Jobs</string>
 </resources>

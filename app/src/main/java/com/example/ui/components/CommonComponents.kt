@@ -47,6 +47,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.LocalAccents
+import com.example.util.LocalAppStrings
+import com.example.util.translateLabel
 
 @Composable
 fun EditorialSectionHeader(
@@ -146,6 +148,7 @@ fun OfflineStatusPill(
     modifier: Modifier = Modifier
 ) {
     val accents = LocalAccents.current
+    val strings = LocalAppStrings.current
     val bg = if (isOffline) accents.goldSoft else accents.tealSoft
     val fg = if (isOffline) accents.gold else accents.tealInk
     Row(
@@ -158,12 +161,12 @@ fun OfflineStatusPill(
     ) {
         Icon(
             imageVector = if (isOffline) Icons.Outlined.CloudOff else Icons.Outlined.CloudDone,
-            contentDescription = if (isOffline) "Offline mode" else "Offline ready",
+            contentDescription = if (isOffline) strings.offlineMode else strings.offlineSaved,
             tint = fg,
             modifier = Modifier.size(14.dp)
         )
         Text(
-            text = if (isOffline) "Offline" else "Cached",
+            text = if (isOffline) strings.offlineMode else if (strings.isHindi) "कैश्ड" else "Cached",
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
             color = fg
         )
@@ -179,6 +182,7 @@ fun FilterChipRow(
     useAccentSelection: Boolean = false
 ) {
     val accents = LocalAccents.current
+    val strings = LocalAppStrings.current
     LazyRow(
         modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 16.dp),
@@ -193,7 +197,7 @@ fun FilterChipRow(
                 onClick = { onSelected(item) },
                 label = {
                     Text(
-                        text = item,
+                        text = strings.translateLabel(item),
                         style = MaterialTheme.typography.labelLarge,
                         maxLines = 1
                     )

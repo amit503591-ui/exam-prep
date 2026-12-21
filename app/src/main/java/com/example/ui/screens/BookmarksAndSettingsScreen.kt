@@ -30,12 +30,15 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -55,6 +58,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
 import com.example.notifications.NotificationHelper
 import com.example.ui.components.EditorialCard
 import com.example.ui.components.EditorialSectionHeader
@@ -62,6 +66,11 @@ import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.TagPill
 import com.example.ui.state.MainUiState
 import com.example.ui.theme.LocalAccents
+import com.example.util.AppUpdateManager
+import com.example.util.LocalAppStrings
+import com.example.util.translateLabel
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 private data class SavedItem(
@@ -86,6 +95,8 @@ fun BookmarksAndSettingsScreen(
     onEditTargetExam: () -> Unit,
     onExportWeeklyPdf: () -> Unit,
     onExportMonthlyPdf: () -> Unit,
+    onExportBackup: (android.net.Uri) -> Unit,
+    onImportBackup: (android.net.Uri) -> Unit,
     onSyncNow: () -> Unit,
     onAssignToFolder: (folderName: String, itemKey: String, itemTitle: String, itemBadge: String) -> Unit,
     onRemoveFromFolder: (folderName: String, itemKey: String) -> Unit,
@@ -96,11 +107,20 @@ fun BookmarksAndSettingsScreen(
     onRemoveStateExamBookmark: (String) -> Unit,
     onRemoveScienceBookmark: (String) -> Unit,
     onRemoveMathBookmark: (String) -> Unit,
+    onRemoveJobBookmark: (String) -> Unit,
+    onSaveUpdateSettings: (repoSlug: String, autoCheck: Boolean) -> Unit,
+    onCheckForUpdate: (repoSlug: String) -> Unit,
+    onDownloadAndInstallUpdate: () -> Unit,
+    onInstallDownloadedApk: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     BackHandler { onBack() }
     val context = LocalContext.current
     val accents = LocalAccents.current
+    val strings = LocalAppStrings.current
+    var repoSlugInput by remember(state.preferences.updateRepoSlug) {
+        mutableStateOf(state.preferences.updateRepoSlug)
+    }
     var hasNotifPerm by remember {
         mutableStateOf(NotificationHelper.hasNotificationPermission(context))
     }
@@ -118,16 +138,25 @@ fun BookmarksAndSettingsScreen(
         }
     }
 
+    val backupExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri -> if (uri != null) onExportBackup(uri) }
+
+    val backupImportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) onImportBackup(uri) }
+
     val savedItems = remember(
         state.currentAffairs,
         state.staticGk,
         state.stateExamNotes,
         state.scienceNotes,
-        state.mathFormulas
+        state.mathFormulas,
+        state.jobVacancies
     ) {
         buildList {
             state.currentAffairs.filter { it.isBookmarked }.forEach {
-                add(SavedItem("ca_${it.id}", it.category, it.oneLiner, "${it.dateIso} · Current Affairs") {
+                add(SavedItem("ca_${it.id}", it.category, it.oneLiner, "${it.dateIso} · ${strings.affairsTitle}") {
                     onRemoveAffairBookmark(it.id)
                 })
             }
@@ -151,6 +180,11 @@ fun BookmarksAndSettingsScreen(
                     onRemoveMathBookmark(it.id)
                 })
             }
+            state.jobVacancies.filter { it.isBookmarked }.forEach {
+                add(SavedItem("job_${it.id}", it.category, it.title, "${it.organization} · ${it.formLastDate}") {
+                    onRemoveJobBookmark(it.id)
+                })
+            }
         }
     }
 
@@ -166,11 +200,11 @@ fun BookmarksAndSettingsScreen(
             IconButton(onClick = onBack, modifier = Modifier.testTag("settings_back_button")) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Back"
+                    contentDescription = strings.back
                 )
             }
             Text(
-                text = "Reminders & Bookmarks",
+                text = strings.bookmarksAndSettings,
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onBackground
             )
@@ -205,7 +239,7 @@ fun BookmarksAndSettingsScreen(
                                 )
                                 Column {
                                     Text(
-                                        text = "Daily Push Notification",
+                                        text = strings.dailyReminderTitle,
                                         style = MaterialTheme.typography.titleMedium
                                     )
                                     val timeStr = String.format(
@@ -268,7 +302,7 @@ fun BookmarksAndSettingsScreen(
                                     .height(48.dp)
                                     .testTag("send_test_notification_button")
                             ) {
-                                Text("Send Preview Alert")
+                                Text(strings.sendPreviewNotif)
                             }
                         }
                     }
@@ -287,10 +321,10 @@ fun BookmarksAndSettingsScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(Icons.Rounded.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Text("Appearance & Language", style = MaterialTheme.typography.titleMedium)
+                            Text(strings.appearanceTitle, style = MaterialTheme.typography.titleMedium)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("system" to "System", "light" to "Light", "dark" to "Dark").forEach { (key, label) ->
+                            listOf("system" to strings.themeSystem, "light" to strings.themeLight, "dark" to strings.themeDark).forEach { (key, label) ->
                                 FilterChip(
                                     selected = state.preferences.themeMode == key,
                                     onClick = { onSelectTheme(key) },
@@ -298,18 +332,20 @@ fun BookmarksAndSettingsScreen(
                                 )
                             }
                         }
+                        Text(strings.languageTitle, style = MaterialTheme.typography.labelLarge)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("en" to "English", "hi" to "हिंदी (Bilingual)").forEach { (code, label) ->
+                            listOf("en" to strings.langEnglish, "hi" to strings.langHindi).forEach { (code, label) ->
                                 FilterChip(
                                     selected = state.preferences.languageCode == code,
                                     onClick = { onSelectLanguage(code) },
-                                    label = { Text(label) }
+                                    label = { Text(label) },
+                                    modifier = Modifier.testTag("settings_lang_$code")
                                 )
                             }
                         }
-                        Text("Font Size", style = MaterialTheme.typography.labelLarge)
+                        Text(strings.fontSizeLabel, style = MaterialTheme.typography.labelLarge)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("small" to "A− Small", "normal" to "A Normal", "large" to "A+ Large").forEach { (scale, label) ->
+                            listOf("small" to "A− ${strings.fontSmall}", "normal" to "A ${strings.fontNormal}", "large" to "A+ ${strings.fontLarge}").forEach { (scale, label) ->
                                 FilterChip(
                                     selected = state.preferences.fontScale == scale,
                                     onClick = { onSelectFontScale(scale) },
@@ -318,9 +354,8 @@ fun BookmarksAndSettingsScreen(
                                 )
                             }
                         }
-                        Text("Reading Comfort", style = MaterialTheme.typography.labelLarge)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("default" to "Standard", "sepia" to "Sepia Warm Paper").forEach { (comfort, label) ->
+                            listOf("default" to strings.defaultComfort, "sepia" to strings.sepiaComfort).forEach { (comfort, label) ->
                                 FilterChip(
                                     selected = state.preferences.readingComfort == comfort,
                                     onClick = { onSelectReadingComfort(comfort) },
@@ -334,7 +369,7 @@ fun BookmarksAndSettingsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Daily Goal: ${state.preferences.dailyReadGoal} notes/day", style = MaterialTheme.typography.bodyMedium)
+                            Text("${strings.dailyGoal}: ${state.preferences.dailyReadGoal}", style = MaterialTheme.typography.bodyMedium)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 OutlinedButton(onClick = { onUpdateDailyGoal(state.preferences.dailyReadGoal - 1) }) { Text("−") }
                                 OutlinedButton(onClick = { onUpdateDailyGoal(state.preferences.dailyReadGoal + 1) }) { Text("+") }
@@ -345,7 +380,187 @@ fun BookmarksAndSettingsScreen(
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth().height(48.dp)
                         ) {
-                            Text("Target Exam: ${state.preferences.targetExamName} (${state.preferences.targetExamDateIso})")
+                            Text("${strings.examCountdown}: ${state.preferences.targetExamName} (${state.preferences.targetExamDateIso})")
+                        }
+                    }
+                }
+            }
+
+            // App Auto/Manual Update Card (GitHub Releases APK over-install)
+            item(key = "app_updates_card") {
+                val upd = state.updateState
+                val lastCheckText = remember(state.preferences.lastUpdateCheckMillis) {
+                    if (state.preferences.lastUpdateCheckMillis <= 0L) "" else {
+                        SimpleDateFormat("d MMM, HH:mm", Locale.US).format(Date(state.preferences.lastUpdateCheckMillis))
+                    }
+                }
+                EditorialCard {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Rounded.SystemUpdate, contentDescription = strings.appUpdatesTitle, tint = accents.saffron)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(strings.appUpdatesTitle, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    text = "${strings.currentVersionLabel}: v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})" +
+                                        if (lastCheckText.isNotEmpty()) " · ${strings.lastCheckedLabel}: $lastCheckText" else "",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = repoSlugInput,
+                            onValueChange = { repoSlugInput = it },
+                            label = { Text(strings.githubRepoLabel) },
+                            placeholder = { Text(strings.githubRepoHint) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().testTag("update_repo_input"),
+                            shape = RoundedCornerShape(12.dp)
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = strings.autoCheckUpdatesLabel,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Switch(
+                                checked = state.preferences.autoCheckUpdates,
+                                onCheckedChange = { enabled ->
+                                    onSaveUpdateSettings(repoSlugInput.trim(), enabled)
+                                },
+                                modifier = Modifier.testTag("auto_update_switch")
+                            )
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = {
+                                    onSaveUpdateSettings(repoSlugInput.trim(), state.preferences.autoCheckUpdates)
+                                    onCheckForUpdate(repoSlugInput.trim())
+                                },
+                                enabled = !upd.isChecking && !upd.isDownloading,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f).height(48.dp).testTag("check_updates_button")
+                            ) {
+                                if (upd.isChecking) {
+                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(strings.checkingUpdates)
+                                } else {
+                                    Text(strings.checkForUpdates)
+                                }
+                            }
+                        }
+
+                        upd.statusMessage?.let { msg ->
+                            Text(
+                                text = msg,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (upd.releaseInfo?.isUpdateAvailable == true) accents.teal else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        if (upd.isDownloading) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    text = "${strings.downloadingApk}: ${upd.downloadProgressPct}%",
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                                LinearProgressIndicator(
+                                    progress = { upd.downloadProgressPct / 100f },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+
+                        val rel = upd.releaseInfo
+                        if (rel != null && rel.isUpdateAvailable) {
+                            Text(
+                                text = "${strings.updateAvailableTitle}: ${rel.tagName}\n${strings.releaseNotesLabel}: ${rel.releaseNotes.take(240)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            if (upd.downloadedApkFile != null && upd.downloadedApkFile.exists()) {
+                                Button(
+                                    onClick = {
+                                        if (!AppUpdateManager.canRequestPackageInstalls(context)) {
+                                            AppUpdateManager.openInstallPermissionSettings(context)
+                                        } else {
+                                            onInstallDownloadedApk()
+                                        }
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = accents.teal, contentColor = Color.White),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth().height(48.dp).testTag("install_apk_button")
+                                ) {
+                                    Text(
+                                        if (AppUpdateManager.canRequestPackageInstalls(context)) {
+                                            strings.installUpdateNow
+                                        } else {
+                                            strings.allowInstallPermission
+                                        }
+                                    )
+                                }
+                            } else if (rel.apkDownloadUrl.isNotBlank() && !upd.isDownloading) {
+                                Button(
+                                    onClick = onDownloadAndInstallUpdate,
+                                    colors = ButtonDefaults.buttonColors(containerColor = accents.saffron, contentColor = Color.White),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth().height(48.dp).testTag("download_update_button")
+                                ) {
+                                    Text(strings.downloadAndInstall)
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = strings.updateSideloadNote,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            // Content Sources (27+ RSS/Atom Feeds + Deduplication)
+            item(key = "content_sources_card") {
+                EditorialCard {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "${strings.sourcesTitle} (${state.feedSourceNames.size})",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = strings.sourcesActiveNote,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "${strings.lastSyncedLabel}: ${state.preferences.lastSyncSummary}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = accents.tealInk
+                        )
+                        if (state.feedSourceNames.isNotEmpty()) {
+                            Text(
+                                text = state.feedSourceNames.joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
@@ -358,9 +573,13 @@ fun BookmarksAndSettingsScreen(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("Export PDF Digests", style = MaterialTheme.typography.titleMedium)
+                        Text(strings.backupRestoreTitle, style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Generate a clean, printable offline PDF compilation to revise or share.",
+                            text = if (strings.isHindi) {
+                                "प्रिंट या शेयर करने के लिए साफ़ ऑफ़लाइन PDF डाइजेस्ट तैयार करें।"
+                            } else {
+                                "Generate a clean, printable offline PDF compilation to revise or share."
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -369,12 +588,45 @@ fun BookmarksAndSettingsScreen(
                                 onClick = onExportWeeklyPdf,
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.weight(1f).height(48.dp)
-                            ) { Text("Weekly PDF") }
+                            ) { Text(strings.exportWeeklyPdf) }
                             OutlinedButton(
                                 onClick = onExportMonthlyPdf,
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.weight(1f).height(48.dp)
-                            ) { Text("Monthly PDF") }
+                            ) { Text(strings.exportMonthlyPdf) }
+                        }
+                    }
+                }
+            }
+
+            // Local Backup & Restore (SAF JSON)
+            item {
+                EditorialCard {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(strings.backupRestoreTitle, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = if (strings.isHindi) {
+                                "बुकमार्क, नोट्स, SM-2 प्रगति, कस्टम डेक, गलत प्रश्न और सिलेबस को सुरक्षित निर्यात/रीस्टोर करें। कोई स्टोरेज अनुमति आवश्यक नहीं।"
+                            } else {
+                                "Safely export or restore bookmarks, notes, SM-2 progress, custom decks, mistakes, syllabus & telemetry. Zero storage permission required."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = { backupExportLauncher.launch("dailypulse_backup.json") },
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f).height(48.dp).testTag("export_backup_button")
+                            ) { Text(strings.exportBackupJson) }
+                            OutlinedButton(
+                                onClick = { backupImportLauncher.launch(arrayOf("application/json", "text/*")) },
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f).height(48.dp).testTag("import_backup_button")
+                            ) { Text(strings.importBackupJson) }
                         }
                     }
                 }
@@ -396,12 +648,13 @@ fun BookmarksAndSettingsScreen(
                                 contentDescription = null,
                                 tint = accents.teal
                             )
-                            Text("Offline Study Cache", style = MaterialTheme.typography.titleMedium)
+                            Text("${strings.offlineVaultBadge} (${state.totalVaultItems}+)", style = MaterialTheme.typography.titleMedium)
                         }
                         Text(
-                            text = "${state.currentAffairs.size} Current Affairs · ${state.staticGk.size} Static GA · " +
-                                "${state.stateExamNotes.size} State Exams · ${state.scienceNotes.size} Science · " +
-                                "${state.mathFormulas.size} Maths · ${state.mockTestsCount} Mock Tests · ${state.oldPapersCount} Past Papers",
+                            text = "${state.currentAffairs.size} ${strings.navAffairs} · ${state.staticGk.size} ${strings.studyStaticGa} · " +
+                                "${state.stateExamNotes.size} ${strings.studyState} · ${state.scienceNotes.size} ${strings.studyScience} · " +
+                                "${state.mathFormulas.size} ${strings.studyMaths} · ${state.jobVacancies.size} ${strings.govtJobs} · " +
+                                "${state.mockTestsCount} ${strings.mockTests} · ${state.oldPapersCount} ${strings.oldPapers}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -410,7 +663,7 @@ fun BookmarksAndSettingsScreen(
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.height(48.dp)
                         ) {
-                            Text(if (state.isSyncing) "Syncing…" else "Refresh Live Current Affairs")
+                            Text(if (state.isSyncing) "${strings.syncLabel}…" else strings.syncOfflineData)
                         }
                     }
                 }
@@ -424,15 +677,15 @@ fun BookmarksAndSettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     EditorialSectionHeader(
-                        title = "Saved Bookmarks",
-                        subtitle = "${savedItems.size} items · ${state.bookmarkedMcqs.size} MCQs",
+                        title = strings.bookmarksTab,
+                        subtitle = "${savedItems.size} ${strings.itemsLabel} · ${state.bookmarkedMcqs.size} MCQs",
                         modifier = Modifier.weight(1f)
                     )
                     IconButton(
                         onClick = { showNewFolderDialog = true },
                         modifier = Modifier.testTag("create_folder_button")
                     ) {
-                        Icon(Icons.Rounded.CreateNewFolder, contentDescription = "Create study folder", tint = accents.saffron)
+                        Icon(Icons.Rounded.CreateNewFolder, contentDescription = strings.foldersTab, tint = accents.saffron)
                     }
                 }
             }
@@ -449,7 +702,7 @@ fun BookmarksAndSettingsScreen(
                         FilterChip(
                             selected = selectedFolderFilter == folder,
                             onClick = { selectedFolderFilter = folder },
-                            label = { Text("$folder ($count)") }
+                            label = { Text("${strings.translateLabel(folder)} ($count)") }
                         )
                     }
                 }

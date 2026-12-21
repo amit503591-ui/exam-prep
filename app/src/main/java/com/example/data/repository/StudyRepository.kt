@@ -7,6 +7,7 @@ import com.example.data.local.AppDatabase
 import com.example.data.local.AttemptHistoryEntity
 import com.example.data.local.BookmarkedMcqEntity
 import com.example.data.local.CurrentAffairEntity
+import com.example.data.local.CustomCardEntity
 import com.example.data.local.FlashcardReviewEntity
 import com.example.data.local.MathFormulaEntity
 import com.example.data.local.MistakeQuestionEntity
@@ -14,7 +15,9 @@ import com.example.data.local.PaperQuestionEntity
 import com.example.data.local.PersonalNoteEntity
 import com.example.data.local.PreferencesManager
 import com.example.data.local.QuestionPaperEntity
+import com.example.data.local.QuestionTelemetryEntity
 import com.example.data.local.ScienceNoteEntity
+import com.example.data.local.SeedAdvancedTopics
 import com.example.data.local.SeedComputerInstructor
 import com.example.data.local.SeedCurrentAffairs
 import com.example.data.local.SeedDeepFacts
@@ -32,6 +35,19 @@ import com.example.data.local.StaticGkEntity
 import com.example.data.local.StudyFolderItemEntity
 import com.example.data.local.StudySessionEntity
 import com.example.data.local.SyllabusItemEntity
+import androidx.room.withTransaction
+import com.example.data.local.ClassLibrarySeed
+import com.example.data.local.CourseSyllabusSeed
+import com.example.data.local.JobVacancyEntity
+import com.example.data.local.LibraryCounts
+import com.example.data.local.MegaKnowledgeVaultSeed
+import com.example.data.local.MegaSeedAffairsAndMcqs
+import com.example.data.local.MegaSeedGk
+import com.example.data.local.MegaSeedScienceAndMaths
+import com.example.data.local.MegaSeedStateAndGrammar
+import com.example.data.local.QuotesAndAlmanacSeed
+import com.example.data.local.SeedJobVacancies
+import com.example.data.local.StudyLibraryEntity
 import com.example.data.remote.RssNewsFetcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -66,6 +82,14 @@ class StudyRepository(
     private val syllabusDao = database.syllabusDao()
     private val sessionDao = database.studySessionDao()
     private val bookmarkedMcqDao = database.bookmarkedMcqDao()
+    private val customCardDao = database.customCardDao()
+    private val telemetryDao = database.questionTelemetryDao()
+    private val jobVacancyDao = database.jobVacancyDao()
+    private val libraryDao = database.studyLibraryDao()
+
+    val feedSources get() = rssNewsFetcher.sources
+    val libraryBookmarkCount: Flow<Int> = libraryDao.observeBookmarkCount()
+    val bookmarkedLibraryItems: Flow<List<StudyLibraryEntity>> = libraryDao.observeBookmarked()
 
     val currentAffairs: Flow<List<CurrentAffairEntity>> = affairDao.observeAll()
     val staticGk: Flow<List<StaticGkEntity>> = gkDao.observeAll()
@@ -81,6 +105,44 @@ class StudyRepository(
     val syllabusItems: Flow<List<SyllabusItemEntity>> = syllabusDao.observeAll()
     val studySessions: Flow<List<StudySessionEntity>> = sessionDao.observeRecent()
     val bookmarkedMcqs: Flow<List<BookmarkedMcqEntity>> = bookmarkedMcqDao.observeAll()
+    val customCards: Flow<List<CustomCardEntity>> = customCardDao.observeAll()
+    val questionTelemetry: Flow<List<QuestionTelemetryEntity>> = telemetryDao.observeRecent()
+    val jobVacancies: Flow<List<JobVacancyEntity>> = jobVacancyDao.observeAll()
+
+    suspend fun getLibraryCounts(): LibraryCounts = withContext(Dispatchers.IO) {
+        val school = libraryDao.countByHub("SCHOOL")
+        val course = libraryDao.countByHub("COURSE")
+        val quote = libraryDao.countByHub("QUOTE")
+        val almanac = libraryDao.countByHub("ALMANAC")
+        val vault = libraryDao.countByHub("VAULT")
+        LibraryCounts(school, course, quote, almanac, vault, school + course + quote + almanac + vault)
+    }
+
+    suspend fun queryLibrary(
+        hubType: String,
+        boardOrUniv: String = "All",
+        levelOrClass: String = "All",
+        streamOrBranch: String = "All",
+        query: String = "",
+        bookmarkedOnly: Boolean = false,
+        limit: Int = 100
+    ): List<StudyLibraryEntity> = withContext(Dispatchers.IO) {
+        libraryDao.queryItems(hubType, boardOrUniv, levelOrClass, streamOrBranch, query.trim(), bookmarkedOnly, limit)
+    }
+
+    suspend fun getAllQuotes(): List<StudyLibraryEntity> = withContext(Dispatchers.IO) {
+        libraryDao.getAllQuotes()
+    }
+
+    suspend fun getAlmanacForDate(monthShort: String, dayStr: String): List<StudyLibraryEntity> =
+        withContext(Dispatchers.IO) { libraryDao.getAlmanacForDate(monthShort, dayStr) }
+
+    suspend fun getAlmanacByMonth(monthShort: String): List<StudyLibraryEntity> =
+        withContext(Dispatchers.IO) { libraryDao.getAlmanacByMonth(monthShort) }
+
+    suspend fun toggleLibraryBookmark(id: String, current: Boolean) {
+        libraryDao.setBookmarked(id, !current)
+    }
 
     suspend fun getQuestions(paperId: String): List<PaperQuestionEntity> =
         paperDao.getQuestionsForPaper(paperId)
@@ -89,69 +151,127 @@ class StudyRepository(
         withContext(Dispatchers.IO) { paperDao.getAllQuestions() }
 
     suspend fun seedIfNeeded() = withContext(Dispatchers.IO) {
-        if (affairDao.count() == 0) {
-            affairDao.insertAllIgnore(SeedCurrentAffairs.items())
-        }
-        if (gkDao.count() == 0) {
-            gkDao.insertAllIgnore(SeedStaticAndScience.staticGkItems())
-        }
-        if (scienceDao.count() == 0) {
-            scienceDao.insertAllIgnore(SeedStaticAndScience.scienceItems())
-        }
-        if (mathDao.count() == 0) {
-            mathDao.insertAllIgnore(SeedMathsAndPapers.mathFormulas())
-        }
-        if (stateExamDao.count() == 0) {
-            stateExamDao.insertAllIgnore(SeedStateExams.items())
-        }
-        if (paperDao.count() == 0) {
-            paperDao.insertPapersIgnore(SeedMathsAndPapers.questionPapers())
-            paperDao.insertQuestionsIgnore(SeedMathsAndPapers.paperQuestions())
-        }
-        if (paperDao.mockTestCount() == 0) {
-            paperDao.insertPapersIgnore(SeedMockTests.mockPapersAndExtraStatePapers())
-            paperDao.insertQuestionsIgnore(SeedMockTests.mockQuestions())
-        }
-        // Idempotent inserts so existing installs also receive RPSC Computer Instructor content
-        stateExamDao.insertAllIgnore(SeedComputerInstructor.notes())
-        paperDao.insertPapersIgnore(listOf(SeedComputerInstructor.mockPaper()))
-        paperDao.insertQuestionsIgnore(SeedComputerInstructor.mockQuestions())
+        database.withTransaction {
+            if (affairDao.count() == 0) {
+                affairDao.insertAllIgnore(SeedCurrentAffairs.items())
+            }
+            if (gkDao.count() == 0) {
+                gkDao.insertAllIgnore(SeedStaticAndScience.staticGkItems())
+            }
+            if (scienceDao.count() == 0) {
+                scienceDao.insertAllIgnore(SeedStaticAndScience.scienceItems())
+            }
+            if (mathDao.count() == 0) {
+                mathDao.insertAllIgnore(SeedMathsAndPapers.mathFormulas())
+            }
+            if (stateExamDao.count() == 0) {
+                stateExamDao.insertAllIgnore(SeedStateExams.items())
+            }
+            if (paperDao.count() == 0) {
+                paperDao.insertPapersIgnore(SeedMathsAndPapers.questionPapers())
+                paperDao.insertQuestionsIgnore(SeedMathsAndPapers.paperQuestions())
+            }
+            if (paperDao.mockTestCount() == 0) {
+                paperDao.insertPapersIgnore(SeedMockTests.mockPapersAndExtraStatePapers())
+                paperDao.insertQuestionsIgnore(SeedMockTests.mockQuestions())
+            }
 
-        // Expanded syllabus notes, worked examples, mock tests & past papers
-        stateExamDao.insertAllIgnore(SeedExpandedContent.rpscCiExtraNotes())
-        gkDao.insertAllIgnore(SeedExpandedContent.extraStaticGk())
-        scienceDao.insertAllIgnore(SeedExpandedContent.extraScience())
-        mathDao.insertAllIgnore(SeedExpandedContent.extraMathFormulas())
-        paperDao.insertPapersIgnore(SeedExpandedPapers.papers())
-        paperDao.insertQuestionsIgnore(SeedExpandedPapers.questions())
+            // Fast count-guarded baseline + advanced expansion packs (avoids redundant writes on repeat launches)
+            if (stateExamDao.count() < 200) {
+                stateExamDao.insertAllIgnore(SeedComputerInstructor.notes())
+                stateExamDao.insertAllIgnore(SeedExpandedContent.rpscCiExtraNotes())
+                stateExamDao.insertAllIgnore(SeedDeepFacts.rpscCiDeepFacts())
+                stateExamDao.insertAllIgnore(SeedRajasthanAndGrammar.rajasthanStaticGk())
+                stateExamDao.insertAllIgnore(SeedRajasthanAndGrammar.hindiGrammar())
+                stateExamDao.insertAllIgnore(SeedRajasthanAndGrammar.englishGrammar())
+                stateExamDao.insertAllIgnore(SeedExamplesAndSolutions.rpscCiSolvedExamples())
+                stateExamDao.insertAllIgnore(SeedExamplesAndSolutions.grammarSolvedExamples())
+                stateExamDao.insertAllIgnore(SeedAdvancedTopics.extraStateAndRpscNotes())
+                stateExamDao.insertAllIgnore(MegaSeedStateAndGrammar.items())
+            }
+            if (gkDao.count() < 180) {
+                gkDao.insertAllIgnore(SeedExpandedContent.extraStaticGk())
+                gkDao.insertAllIgnore(SeedDeepFacts.staticGkDeepFacts())
+                gkDao.insertAllIgnore(SeedAdvancedTopics.extraStaticGk())
+                gkDao.insertAllIgnore(MegaSeedGk.items())
+            }
+            if (scienceDao.count() < 100) {
+                scienceDao.insertAllIgnore(SeedExpandedContent.extraScience())
+                scienceDao.insertAllIgnore(SeedDeepFacts.scienceDeepFacts())
+                scienceDao.insertAllIgnore(SeedExamplesAndSolutions.scienceSolvedExamples())
+                scienceDao.insertAllIgnore(SeedAdvancedTopics.extraScience())
+                scienceDao.insertAllIgnore(MegaSeedScienceAndMaths.scienceNotes())
+            }
+            if (mathDao.count() < 90) {
+                mathDao.insertAllIgnore(SeedExpandedContent.extraMathFormulas())
+                mathDao.insertAllIgnore(SeedExamplesAndSolutions.mathsAndReasoningSolved())
+                mathDao.insertAllIgnore(SeedAdvancedTopics.extraMathFormulas())
+                mathDao.insertAllIgnore(MegaSeedScienceAndMaths.mathFormulas())
+            }
+            if (affairDao.count() < 130) {
+                affairDao.insertAllIgnore(SeedDeepFacts.currentAffairsFactDigests())
+                affairDao.insertAllIgnore(MegaSeedAffairsAndMcqs.currentAffairs())
+            }
+            if (syllabusDao.count() < 20) {
+                syllabusDao.insertAllIgnore(SeedGrammarAndSyllabus.syllabusItems())
+                syllabusDao.insertAllIgnore(SeedAdvancedTopics.extraSyllabusItems())
+            }
+            if (paperDao.questionCount() < 220) {
+                paperDao.insertPapersIgnore(listOf(SeedComputerInstructor.mockPaper()))
+                paperDao.insertQuestionsIgnore(SeedComputerInstructor.mockQuestions())
+                paperDao.insertPapersIgnore(SeedExpandedPapers.papers())
+                paperDao.insertQuestionsIgnore(SeedExpandedPapers.questions())
+                paperDao.insertPapersIgnore(
+                    listOf(
+                        SeedGrammarAndSyllabus.hindiGrammarQuizPaper(),
+                        SeedGrammarAndSyllabus.englishGrammarQuizPaper(),
+                        SeedAdvancedTopics.grandRevisionPaper()
+                    )
+                )
+                paperDao.insertQuestionsIgnore(SeedGrammarAndSyllabus.hindiGrammarQuizQuestions())
+                paperDao.insertQuestionsIgnore(SeedGrammarAndSyllabus.englishGrammarQuizQuestions())
+                paperDao.insertQuestionsIgnore(SeedAdvancedTopics.grandRevisionQuestions())
+                val (megaPapers, megaQuestions) = MegaSeedAffairsAndMcqs.papersAndQuestions()
+                paperDao.insertPapersIgnore(megaPapers)
+                paperDao.insertQuestionsIgnore(megaQuestions)
+            }
+            if (jobVacancyDao.count() == 0) {
+                jobVacancyDao.insertAllIgnore(SeedJobVacancies.items())
+            }
+        }
+    }
 
-        // Deep fact-point sheets & curated digest compilations
-        stateExamDao.insertAllIgnore(SeedDeepFacts.rpscCiDeepFacts())
-        gkDao.insertAllIgnore(SeedDeepFacts.staticGkDeepFacts())
-        scienceDao.insertAllIgnore(SeedDeepFacts.scienceDeepFacts())
-        affairDao.insertAllIgnore(SeedDeepFacts.currentAffairsFactDigests())
-
-        // Rajasthan Static GK, Hindi Grammar & English Grammar
-        stateExamDao.insertAllIgnore(SeedRajasthanAndGrammar.rajasthanStaticGk())
-        stateExamDao.insertAllIgnore(SeedRajasthanAndGrammar.hindiGrammar())
-        stateExamDao.insertAllIgnore(SeedRajasthanAndGrammar.englishGrammar())
-
-        // Worked examples, numericals & step-by-step solutions
-        stateExamDao.insertAllIgnore(SeedExamplesAndSolutions.rpscCiSolvedExamples())
-        stateExamDao.insertAllIgnore(SeedExamplesAndSolutions.grammarSolvedExamples())
-        mathDao.insertAllIgnore(SeedExamplesAndSolutions.mathsAndReasoningSolved())
-        scienceDao.insertAllIgnore(SeedExamplesAndSolutions.scienceSolvedExamples())
-
-        // Grammar mini-quizzes & persistent exam syllabus checklists
-        paperDao.insertPapersIgnore(
-            listOf(
-                SeedGrammarAndSyllabus.hindiGrammarQuizPaper(),
-                SeedGrammarAndSyllabus.englishGrammarQuizPaper()
-            )
-        )
-        paperDao.insertQuestionsIgnore(SeedGrammarAndSyllabus.hindiGrammarQuizQuestions())
-        paperDao.insertQuestionsIgnore(SeedGrammarAndSyllabus.englishGrammarQuizQuestions())
-        syllabusDao.insertAllIgnore(SeedGrammarAndSyllabus.syllabusItems())
+    /** Seeds the 10,000+ offline study library asynchronously in fast indexed chunks without blocking launch. */
+    suspend fun seedHeavyLibraryIfNeeded(): LibraryCounts = withContext(Dispatchers.IO) {
+        if (libraryDao.countByHub("SCHOOL") < 500) {
+            database.withTransaction {
+                ClassLibrarySeed.items().chunked(400).forEach { libraryDao.insertAllIgnore(it) }
+            }
+        }
+        if (libraryDao.countByHub("COURSE") < 150) {
+            database.withTransaction {
+                CourseSyllabusSeed.items().chunked(400).forEach { libraryDao.insertAllIgnore(it) }
+            }
+        }
+        if (libraryDao.countByHub("QUOTE") < 60) {
+            database.withTransaction {
+                libraryDao.insertAllIgnore(QuotesAndAlmanacSeed.quoteItems())
+            }
+        }
+        if (libraryDao.countByHub("ALMANAC") < 80) {
+            database.withTransaction {
+                libraryDao.insertAllIgnore(QuotesAndAlmanacSeed.almanacItems())
+            }
+        }
+        if (libraryDao.countByHub("VAULT") < 8000) {
+            val allVault = MegaKnowledgeVaultSeed.items()
+            allVault.chunked(600).forEach { chunk ->
+                database.withTransaction {
+                    libraryDao.insertAllIgnore(chunk)
+                }
+            }
+        }
+        getLibraryCounts()
     }
 
     suspend fun syncDailyAffairs(): SyncOutcome = withContext(Dispatchers.IO) {
@@ -159,13 +279,18 @@ class StudyRepository(
             return@withContext SyncOutcome(false, 0, "Offline mode — showing cached notes")
         }
 
-        val result = rssNewsFetcher.fetchDailyOneLiners()
+        val existingTitles = affairDao.getAllTitles().toSet()
+        val result = rssNewsFetcher.fetchDailyOneLiners(existingTitles)
         if (result.fetchedItems.isEmpty()) {
-            return@withContext SyncOutcome(
-                false,
-                0,
+            val msg = if (result.successfulFeeds > 0) {
+                "All ${result.successfulFeeds}/${result.totalFeeds} sources checked · ${result.duplicatesRemoved} duplicates skipped"
+            } else {
                 result.errorMessage ?: "No new headlines reachable right now"
-            )
+            }
+            if (result.successfulFeeds > 0) {
+                preferencesManager.recordSync(System.currentTimeMillis(), msg)
+            }
+            return@withContext SyncOutcome(result.successfulFeeds > 0, 0, msg)
         }
 
         val insertedIds = affairDao.insertAllIgnore(result.fetchedItems)
@@ -176,9 +301,9 @@ class StudyRepository(
         affairDao.pruneOldLiveItems(cutoffIso)
 
         val summary = if (newCount > 0) {
-            "Synced $newCount new one-liners"
+            "Synced $newCount unique (${result.successfulFeeds}/${result.totalFeeds} sources, ${result.duplicatesRemoved} duplicates filtered)"
         } else {
-            "Up to date (${result.successfulFeeds} feeds checked)"
+            "Up to date (${result.successfulFeeds}/${result.totalFeeds} sources · ${result.duplicatesRemoved} duplicates skipped)"
         }
         preferencesManager.recordSync(System.currentTimeMillis(), summary)
         SyncOutcome(true, newCount, summary)
@@ -214,6 +339,9 @@ class StudyRepository(
 
     suspend fun togglePaperDownloaded(paperId: String, downloaded: Boolean) =
         paperDao.setDownloaded(paperId, downloaded)
+
+    suspend fun toggleJobBookmark(id: String, bookmarked: Boolean) =
+        jobVacancyDao.setBookmarked(id, bookmarked)
 
     suspend fun recordPaperAttempt(
         paper: QuestionPaperEntity,
@@ -427,6 +555,20 @@ class StudyRepository(
     suspend fun removeBookmarkedMcq(questionId: String) {
         bookmarkedMcqDao.deleteById(questionId)
     }
+
+    suspend fun saveCustomCard(card: CustomCardEntity) = customCardDao.upsert(card)
+
+    suspend fun saveCustomCards(cards: List<CustomCardEntity>) {
+        if (cards.isNotEmpty()) customCardDao.upsertAll(cards)
+    }
+
+    suspend fun deleteCustomCard(id: String) = customCardDao.deleteById(id)
+
+    suspend fun recordQuestionTelemetry(items: List<QuestionTelemetryEntity>) {
+        if (items.isNotEmpty()) telemetryDao.insertAll(items)
+    }
+
+    suspend fun clearTelemetry() = telemetryDao.clearAll()
 
     fun buildGrammarQuiz(language: String): Pair<QuestionPaperEntity, List<PaperQuestionEntity>> {
         return if (language.equals("hindi", ignoreCase = true)) {

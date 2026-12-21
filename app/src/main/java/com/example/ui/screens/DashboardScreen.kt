@@ -31,9 +31,12 @@ import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Landscape
+import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Memory
@@ -43,7 +46,11 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Style
+import androidx.compose.material.icons.rounded.Today
+import androidx.compose.material.icons.rounded.FormatQuote
+import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.WorkOutline
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
@@ -87,6 +94,7 @@ import com.example.ui.state.StudySection
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalAccents
 import com.example.util.LocalAppStrings
+import com.example.util.translateLabel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -109,6 +117,15 @@ fun DashboardScreen(
     onOpenGlobalSearch: () -> Unit,
     onOpenCsTools: () -> Unit,
     onOpenPlanner: () -> Unit,
+    onOpenOmrReader: () -> Unit,
+    onOpenCustomDecks: () -> Unit,
+    onOpenAudioQuiz: () -> Unit,
+    onOpenDailyPlan: () -> Unit,
+    onOpenJobVacancies: () -> Unit,
+    onOpenSchoolBooks: () -> Unit,
+    onOpenCourseSyllabus: () -> Unit,
+    onOpenQuotesAlmanac: () -> Unit,
+    onOpenVaultBrowser: () -> Unit,
     onStartAudioBrief: () -> Unit,
     onToggleLanguage: () -> Unit,
     onToggleTheme: () -> Unit,
@@ -289,14 +306,14 @@ fun DashboardScreen(
                             Text(strings.dailyBriefing, style = MaterialTheme.typography.labelSmall, color = Color(0xFFF3B76B))
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "$dailyCount fresh one-liners ready",
+                                text = if (strings.isHindi) "$dailyCount ताज़ा वन-लाइनर तैयार" else "$dailyCount fresh one-liners ready",
                                 style = MaterialTheme.typography.headlineSmall,
                                 color = Color.White
                             )
                             Text(
-                                text = state.preferences.lastSyncSummary,
+                                text = "${state.totalVaultItems}+ ${strings.offlineVaultBadge} · ${state.preferences.lastSyncSummary}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.8f),
+                                color = Color.White.copy(alpha = 0.85f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -325,7 +342,11 @@ fun DashboardScreen(
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                     color = Color.White
                                 )
-                                Text("goal", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f))
+                                Text(
+                                    text = if (strings.isHindi) "लक्ष्य" else "goal",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color.White.copy(alpha = 0.7f)
+                                )
                             }
                         }
                     }
@@ -405,7 +426,11 @@ fun DashboardScreen(
                         }
                         Column {
                             Text("${state.preferences.streakDays} ${strings.streakLabel}", style = MaterialTheme.typography.titleSmall)
-                            Text("${state.averageAccuracy}% avg accuracy", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                text = if (strings.isHindi) "${state.averageAccuracy}% औसत सटीकता" else "${state.averageAccuracy}% avg accuracy",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
@@ -466,7 +491,7 @@ fun DashboardScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 QuickToolChip(
-                    label = "CS & Grammar Tools",
+                    label = strings.csLab,
                     icon = Icons.Rounded.Memory,
                     tint = MaterialTheme.colorScheme.primary,
                     bg = MaterialTheme.colorScheme.primaryContainer,
@@ -476,13 +501,189 @@ fun DashboardScreen(
                 val sylDone = state.syllabusItems.count { it.isCompleted }
                 val sylTotal = state.syllabusItems.size
                 QuickToolChip(
-                    label = if (sylTotal > 0) "Planner ($sylDone/$sylTotal)" else "Study Planner",
+                    label = if (sylTotal > 0) "${strings.studyPlanner} ($sylDone/$sylTotal)" else strings.studyPlanner,
                     icon = Icons.Rounded.Checklist,
                     tint = accents.teal,
                     bg = accents.tealSoft,
                     onClick = onOpenPlanner,
                     modifier = Modifier.weight(1f).testTag("open_planner_chip")
                 )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                QuickToolChip(
+                    label = strings.dailyPlan,
+                    icon = Icons.Rounded.Today,
+                    tint = accents.gold,
+                    bg = accents.goldSoft,
+                    onClick = onOpenDailyPlan,
+                    modifier = Modifier.weight(1f).testTag("open_daily_plan_chip")
+                )
+                QuickToolChip(
+                    label = strings.omrReader,
+                    icon = Icons.Rounded.DocumentScanner,
+                    tint = accents.saffron,
+                    bg = accents.saffronSoft,
+                    onClick = onOpenOmrReader,
+                    modifier = Modifier.weight(1f).testTag("open_omr_reader_chip")
+                )
+                QuickToolChip(
+                    label = strings.audioQuiz,
+                    icon = Icons.Rounded.Headphones,
+                    tint = accents.teal,
+                    bg = accents.tealSoft,
+                    onClick = onOpenAudioQuiz,
+                    modifier = Modifier.weight(1f).testTag("open_audio_quiz_chip")
+                )
+                QuickToolChip(
+                    label = strings.customDecks,
+                    icon = Icons.Rounded.LibraryAdd,
+                    tint = MaterialTheme.colorScheme.primary,
+                    bg = MaterialTheme.colorScheme.primaryContainer,
+                    onClick = onOpenCustomDecks,
+                    modifier = Modifier.weight(1f).testTag("open_custom_decks_chip")
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            EditorialCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .testTag("open_govt_jobs_card"),
+                onClick = onOpenJobVacancies
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(accents.saffronSoft),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.WorkOutline,
+                            contentDescription = strings.govtJobs,
+                            tint = accents.saffronInk,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "${strings.govtJobs} · ${state.activeJobsCount} ${strings.activeJobsLabel}",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = strings.govtJobsSubtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                        contentDescription = strings.govtJobs,
+                        tint = accents.saffronInk,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            // 2x2 Offline Library Hubs: Class 1-12, Courses/Univ, Quotes & Days, 10k+ Vault
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    QuickToolChip(
+                        label = if (state.libraryCounts.schoolCount > 0) "${strings.schoolBooksTitle.substringBefore(" &")} (${state.libraryCounts.schoolCount})" else strings.schoolBooksTitle.substringBefore(" &"),
+                        icon = Icons.AutoMirrored.Rounded.MenuBook,
+                        tint = accents.teal,
+                        bg = accents.tealSoft,
+                        onClick = onOpenSchoolBooks,
+                        modifier = Modifier.weight(1f).testTag("open_school_books_chip")
+                    )
+                    QuickToolChip(
+                        label = if (state.libraryCounts.courseCount > 0) "${if (strings.isHindi) "डिप्लोमा/डिग्री" else "Univ Syllabus"} (${state.libraryCounts.courseCount})" else if (strings.isHindi) "डिप्लोमा/डिग्री" else "Univ Syllabus",
+                        icon = Icons.Rounded.School,
+                        tint = MaterialTheme.colorScheme.primary,
+                        bg = MaterialTheme.colorScheme.primaryContainer,
+                        onClick = onOpenCourseSyllabus,
+                        modifier = Modifier.weight(1f).testTag("open_courses_chip")
+                    )
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    QuickToolChip(
+                        label = strings.quotesAlmanacTitle,
+                        icon = Icons.Rounded.FormatQuote,
+                        tint = accents.gold,
+                        bg = accents.goldSoft,
+                        onClick = onOpenQuotesAlmanac,
+                        modifier = Modifier.weight(1f).testTag("open_quotes_almanac_chip")
+                    )
+                    QuickToolChip(
+                        label = "${state.totalVaultItems}+ ${if (strings.isHindi) "ऑफ़लाइन" else "Vault"}",
+                        icon = Icons.Rounded.AutoAwesome,
+                        tint = accents.saffron,
+                        bg = accents.saffronSoft,
+                        onClick = onOpenVaultBrowser,
+                        modifier = Modifier.weight(1f).testTag("open_vault_browser_chip")
+                    )
+                }
+            }
+            val dq = state.dailyQuote
+            if (dq != null) {
+                Spacer(modifier = Modifier.height(10.dp))
+                EditorialCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .testTag("dashboard_daily_quote_card"),
+                    onClick = onOpenQuotesAlmanac
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(Icons.Rounded.FormatQuote, contentDescription = null, tint = accents.saffron, modifier = Modifier.size(18.dp))
+                            Text(strings.quoteOfDay, style = MaterialTheme.typography.labelMedium, color = accents.saffronInk, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.weight(1f))
+                            TagPill("HI + EN", accents.tealSoft, accents.tealInk)
+                        }
+                        Text(dq.bodyHi, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(dq.bodyEn, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        val firstAlm = state.todayAlmanacItems.firstOrNull()
+                        if (firstAlm != null) {
+                            Text(
+                                text = "📅 ${if (strings.isHindi) firstAlm.titleHi else firstAlm.titleEn}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = accents.tealInk,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -494,10 +695,10 @@ fun DashboardScreen(
             ) {
                 EditorialSectionHeader(title = strings.timelineTitle)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HorizonTile("Daily", "$dailyCount", accents.saffron, accents.saffronSoft, { onOpenPeriod(AffairPeriod.DAILY) }, Modifier.weight(1f))
-                    HorizonTile("Weekly", "$weeklyCount", MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, { onOpenPeriod(AffairPeriod.WEEKLY) }, Modifier.weight(1f))
-                    HorizonTile("Monthly", "$monthlyCount", accents.teal, accents.tealSoft, { onOpenPeriod(AffairPeriod.MONTHLY) }, Modifier.weight(1f))
-                    HorizonTile("Yearly", "${state.currentAffairs.size}", accents.gold, accents.goldSoft, { onOpenPeriod(AffairPeriod.YEARLY) }, Modifier.weight(1f))
+                    HorizonTile(strings.periodDaily, "$dailyCount", accents.saffron, accents.saffronSoft, { onOpenPeriod(AffairPeriod.DAILY) }, Modifier.weight(1f))
+                    HorizonTile(strings.periodWeekly, "$weeklyCount", MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, { onOpenPeriod(AffairPeriod.WEEKLY) }, Modifier.weight(1f))
+                    HorizonTile(strings.periodMonthly, "$monthlyCount", accents.teal, accents.tealSoft, { onOpenPeriod(AffairPeriod.MONTHLY) }, Modifier.weight(1f))
+                    HorizonTile(strings.periodYearly, "${state.currentAffairs.size}", accents.gold, accents.goldSoft, { onOpenPeriod(AffairPeriod.YEARLY) }, Modifier.weight(1f))
                 }
             }
         }
@@ -508,18 +709,18 @@ fun DashboardScreen(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                EditorialSectionHeader(title = strings.studyVaultTitle)
+                EditorialSectionHeader(title = "${strings.studyVaultTitle} (${state.totalVaultItems}+)")
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    VaultTile("Static GA", "${state.staticGk.size} topics", Icons.Rounded.Public, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, { onOpenStudySection(StudySection.STATIC_GK) }, Modifier.weight(1f))
-                    VaultTile("Science", "${state.scienceNotes.size} notes", Icons.Rounded.Science, accents.teal, accents.tealSoft, { onOpenStudySection(StudySection.SCIENCE) }, Modifier.weight(1f))
+                    VaultTile(strings.studyStaticGa, "${state.staticGk.size} ${strings.itemsLabel}", Icons.Rounded.Public, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, { onOpenStudySection(StudySection.STATIC_GK) }, Modifier.weight(1f))
+                    VaultTile(strings.studyScience, "${state.scienceNotes.size} ${strings.itemsLabel}", Icons.Rounded.Science, accents.teal, accents.tealSoft, { onOpenStudySection(StudySection.SCIENCE) }, Modifier.weight(1f))
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    VaultTile("Maths Formulas", "${state.mathFormulas.size} + ex.", Icons.Rounded.Calculate, accents.gold, accents.goldSoft, { onOpenStudySection(StudySection.MATHS) }, Modifier.weight(1f))
-                    VaultTile("State Exams", "${state.stateExamNotes.size} states GK", Icons.Rounded.Public, accents.teal, accents.tealSoft, { onOpenStudySection(StudySection.STATE_EXAMS) }, Modifier.weight(1f))
+                    VaultTile(strings.studyMaths, "${state.mathFormulas.size} ${strings.itemsLabel}", Icons.Rounded.Calculate, accents.gold, accents.goldSoft, { onOpenStudySection(StudySection.MATHS) }, Modifier.weight(1f))
+                    VaultTile(strings.studyState, "${state.stateExamNotes.size} ${strings.itemsLabel}", Icons.Rounded.Public, accents.teal, accents.tealSoft, { onOpenStudySection(StudySection.STATE_EXAMS) }, Modifier.weight(1f))
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    VaultTile("Mock Tests", "${state.mockTestsCount} patterns", Icons.Rounded.AutoAwesome, accents.saffron, accents.saffronSoft, onOpenMockTests, Modifier.weight(1f))
-                    VaultTile("Old Papers", "${state.oldPapersCount} past sets", Icons.Rounded.Description, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, onOpenPapers, Modifier.weight(1f))
+                    VaultTile(strings.mockTests, "${state.mockTestsCount} ${strings.itemsLabel}", Icons.Rounded.AutoAwesome, accents.saffron, accents.saffronSoft, onOpenMockTests, Modifier.weight(1f))
+                    VaultTile(strings.oldPapers, "${state.oldPapersCount} ${strings.itemsLabel}", Icons.Rounded.Description, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, onOpenPapers, Modifier.weight(1f))
                 }
                 val rpscCiCount = remember(state.stateExamNotes) {
                     state.stateExamNotes.count { it.examBody.contains("Computer Instructor", ignoreCase = true) }
@@ -562,7 +763,7 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     QuickToolChip(
-                        label = "Rajasthan GK",
+                        label = strings.translateLabel("Rajasthan GK"),
                         icon = Icons.Rounded.Landscape,
                         tint = accents.saffron,
                         bg = accents.saffronSoft,
@@ -570,7 +771,7 @@ fun DashboardScreen(
                         modifier = Modifier.weight(1f).testTag("open_raj_gk_chip")
                     )
                     QuickToolChip(
-                        label = "Hindi Grammar",
+                        label = strings.translateLabel("Hindi Grammar"),
                         icon = Icons.Rounded.Translate,
                         tint = accents.teal,
                         bg = accents.tealSoft,
@@ -578,7 +779,7 @@ fun DashboardScreen(
                         modifier = Modifier.weight(1f).testTag("open_hindi_chip")
                     )
                     QuickToolChip(
-                        label = "English Gram.",
+                        label = strings.translateLabel("English Grammar"),
                         icon = Icons.AutoMirrored.Rounded.MenuBook,
                         tint = MaterialTheme.colorScheme.primary,
                         bg = MaterialTheme.colorScheme.primaryContainer,
@@ -594,7 +795,7 @@ fun DashboardScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 EditorialSectionHeader(
                     title = strings.filterByExam,
-                    actionLabel = "See All",
+                    actionLabel = strings.viewAll,
                     onActionClick = { onOpenPeriod(AffairPeriod.DAILY) },
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )

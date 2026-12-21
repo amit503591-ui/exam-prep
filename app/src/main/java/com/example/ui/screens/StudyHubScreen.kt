@@ -64,6 +64,8 @@ import com.example.ui.state.StudyFilters
 import com.example.ui.state.StudySection
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalAccents
+import com.example.util.LocalAppStrings
+import com.example.util.translateLabel
 
 @Composable
 fun StudyHubScreen(
@@ -83,6 +85,7 @@ fun StudyHubScreen(
     modifier: Modifier = Modifier
 ) {
     val accents = LocalAccents.current
+    val strings = LocalAppStrings.current
     val q = state.studySearchQuery.trim().lowercase()
 
     val filteredGk = remember(state.staticGk, state.selectedGkSection, q) {
@@ -164,19 +167,19 @@ fun StudyHubScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "OFFLINE REVISION VAULT",
+                            text = if (strings.isHindi) "ऑफ़लाइन रिवीज़न संग्रह" else "OFFLINE REVISION VAULT",
                             style = MaterialTheme.typography.labelSmall,
                             color = Color(0xFFF3C677)
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Static GA, States, Science & Maths",
+                            text = if (strings.isHindi) "स्टैटिक GK, राज्य, विज्ञान व गणित" else "Static GA, States, Science & Maths",
                             style = MaterialTheme.typography.headlineSmall,
                             color = Color.White,
                             maxLines = 2
                         )
                         Text(
-                            text = "Tap any note for flashcards or quick revision",
+                            text = "${state.staticGk.size + state.stateExamNotes.size + state.scienceNotes.size + state.mathFormulas.size}+ ${strings.itemsLabel}",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.85f)
                         )
@@ -191,7 +194,7 @@ fun StudyHubScreen(
                         ),
                         modifier = Modifier.height(48.dp)
                     ) {
-                        Text("Flip Cards", style = MaterialTheme.typography.labelLarge)
+                        Text(strings.flashcards, style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
@@ -221,7 +224,7 @@ fun StudyHubScreen(
                         modifier = Modifier.testTag("study_tab_${section.name.lowercase()}")
                     ) {
                         Text(
-                            text = section.label,
+                            text = strings.translateLabel(section.label),
                             style = MaterialTheme.typography.labelLarge,
                             maxLines = 1
                         )
@@ -234,12 +237,7 @@ fun StudyHubScreen(
             SearchInputField(
                 query = state.studySearchQuery,
                 onQueryChange = onQueryChange,
-                placeholder = when (state.selectedStudySection) {
-                    StudySection.STATIC_GK -> "Search polity, rivers, amendments…"
-                    StudySection.STATE_EXAMS -> "Search Rajasthan GK, Hindi, English, RPSC CI…"
-                    StudySection.SCIENCE -> "Search vitamins, SI units, formulas…"
-                    StudySection.MATHS -> "Search compound interest, trig, volume…"
-                },
+                placeholder = strings.searchHint,
                 modifier = Modifier.padding(horizontal = 16.dp),
                 testTag = "study_search_input"
             )
@@ -526,7 +524,7 @@ private fun MathFormulaCard(
     onToggleBookmark: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var showExample by remember(item.id) { mutableStateOf(true) }
+    var showExample by remember(item.id) { mutableStateOf(false) }
     val accents = LocalAccents.current
 
     EditorialCard(
@@ -750,6 +748,7 @@ private fun PersonalNoteFooter(
     onEdit: () -> Unit
 ) {
     val accents = LocalAccents.current
+    val strings = LocalAppStrings.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -759,7 +758,7 @@ private fun PersonalNoteFooter(
     ) {
         if (!noteText.isNullOrBlank()) {
             Text(
-                text = "Note: $noteText",
+                text = "${strings.personalNote}: $noteText",
                 style = MaterialTheme.typography.bodySmall,
                 color = accents.gold,
                 maxLines = 2,
@@ -771,13 +770,13 @@ private fun PersonalNoteFooter(
         TextButton(onClick = onEdit) {
             Icon(
                 imageVector = if (noteText.isNullOrBlank()) Icons.Outlined.EditNote else Icons.Rounded.EditNote,
-                contentDescription = "Add personal note",
+                contentDescription = strings.personalNote,
                 tint = if (noteText.isNullOrBlank()) MaterialTheme.colorScheme.onSurfaceVariant else accents.gold,
                 modifier = Modifier.size(18.dp)
             )
             Spacer(modifier = Modifier.size(4.dp))
             Text(
-                text = if (noteText.isNullOrBlank()) "Add Note" else "Edit Note",
+                text = strings.personalNote,
                 style = MaterialTheme.typography.labelLarge,
                 color = if (noteText.isNullOrBlank()) MaterialTheme.colorScheme.onSurfaceVariant else accents.gold
             )

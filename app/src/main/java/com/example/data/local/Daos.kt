@@ -23,6 +23,9 @@ interface CurrentAffairDao {
     @Query("UPDATE current_affairs SET isRead = :read WHERE id = :id")
     suspend fun setRead(id: String, read: Boolean)
 
+    @Query("SELECT title FROM current_affairs")
+    suspend fun getAllTitles(): List<String>
+
     @Query("DELETE FROM current_affairs WHERE isFromLiveFeed = 1 AND isBookmarked = 0 AND dateIso < :olderThanIso")
     suspend fun pruneOldLiveItems(olderThanIso: String)
 }
@@ -106,6 +109,9 @@ interface QuestionPaperDao {
 
     @Query("SELECT COUNT(*) FROM question_papers WHERE isMockTest = 1")
     suspend fun mockTestCount(): Int
+
+    @Query("SELECT COUNT(*) FROM paper_questions")
+    suspend fun questionCount(): Int
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertPapersIgnore(papers: List<QuestionPaperEntity>)

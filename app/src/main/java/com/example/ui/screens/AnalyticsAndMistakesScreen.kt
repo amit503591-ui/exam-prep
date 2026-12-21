@@ -36,6 +36,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,6 +55,7 @@ import com.example.ui.components.TagPill
 import com.example.ui.state.MainUiState
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalAccents
+import com.example.util.LocalAppStrings
 
 @Composable
 fun AnalyticsAndMistakesScreen(
@@ -77,7 +79,7 @@ fun AnalyticsAndMistakesScreen(
             IconButton(onClick = onBack, modifier = Modifier.testTag("analytics_back_button")) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
             }
-            Text("Analytics & Mistake Book", style = MaterialTheme.typography.headlineSmall)
+            Text("${LocalAppStrings.current.analyticsTitle} · ${LocalAppStrings.current.mistakeBookTitle}", style = MaterialTheme.typography.headlineSmall)
         }
 
         LazyColumn(
@@ -214,6 +216,96 @@ fun AnalyticsAndMistakesScreen(
                                     trackColor = MaterialTheme.colorScheme.surfaceContainer
                                 )
                             }
+                        }
+                    }
+                }
+            }
+
+            // Speed vs Accuracy 4-Quadrant Card
+            item {
+                val mastered = state.questionTelemetry.count { it.isCorrect && it.timeSeconds <= 45 }
+                val needsSpeed = state.questionTelemetry.count { it.isCorrect && it.timeSeconds > 45 }
+                val silly = state.questionTelemetry.count { !it.isCorrect && it.timeSeconds <= 45 }
+                val conceptGap = state.questionTelemetry.count { !it.isCorrect && it.timeSeconds > 45 }
+                val totalTel = state.questionTelemetry.size
+                EditorialCard {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        EditorialSectionHeader(
+                            title = "Speed vs Accuracy Quadrant",
+                            subtitle = if (totalTel == 0) "Submit a mock test to classify speed (45s cutoff)" else "$totalTel questions analyzed (45s threshold)"
+                        )
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            QuadrantCell("Mastered", "Fast + Right", "$mastered", accents.tealSoft, accents.tealInk, Modifier.weight(1f))
+                            QuadrantCell("Needs Speed", "Slow + Right", "$needsSpeed", accents.goldSoft, accents.gold, Modifier.weight(1f))
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            QuadrantCell("Silly Mistake", "Fast + Wrong", "$silly", accents.saffronSoft, accents.saffronInk, Modifier.weight(1f))
+                            QuadrantCell("Concept Gap", "Slow + Wrong", "$conceptGap", MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer, Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+
+            // 30-Day Activity Heatmap
+            item {
+                val dayMs = 86_400_000L
+                val todayBucket = System.currentTimeMillis() / dayMs
+                val counts = remember(state.studySessions, state.attemptHistory, state.flashcardReviews) {
+                    val map = mutableMapOf<Long, Int>()
+                    state.studySessions.forEach { b ->
+                        val k = b.timestampMillis / dayMs
+                        map[k] = (map[k] ?: 0) + 1
+                    }
+                    state.attemptHistory.forEach { a ->
+                        val k = a.timestampMillis / dayMs
+                        map[k] = (map[k] ?: 0) + 2
+                    }
+                    state.flashcardReviews.values.forEach { r ->
+                        val k = r.lastReviewedMillis / dayMs
+                        map[k] = (map[k] ?: 0) + 1
+                    }
+                    map
+                }
+                val activeDays = (0L..29L).count { (counts[todayBucket - it] ?: 0) > 0 }
+                EditorialCard {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        EditorialSectionHeader(
+                            title = "30-Day Study Heatmap",
+                            subtitle = "$activeDays active days in the last 30 days"
+                        )
+                        val rows = (29L downTo 0L).chunked(10)
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            rows.forEach { rowOffsets ->
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    rowOffsets.forEach { offset ->
+                                        val intensity = counts[todayBucket - offset] ?: 0
+                                        val cellColor = when {
+                                            intensity == 0 -> MaterialTheme.colorScheme.surfaceContainer
+                                            intensity == 1 -> accents.teal.copy(alpha = 0.28f)
+                                            intensity in 2..3 -> accents.teal.copy(alpha = 0.58f)
+                                            else -> accents.teal
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(24.dp)
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(cellColor)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("30 days ago", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Less ■ ■ ■ More", style = MaterialTheme.typography.labelSmall, color = accents.tealInk)
+                            Text("Today", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -431,5 +523,27 @@ private fun AnalyticsStatTile(
             style = MaterialTheme.typography.labelSmall,
             color = Color.White.copy(alpha = 0.8f)
         )
+    }
+}
+
+@Composable
+private fun QuadrantCell(
+    title: String,
+    subtitle: String,
+    count: String,
+    bg: Color,
+    fg: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = bg,
+        modifier = modifier
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(count, fontFamily = JetBrainsMonoFontFamily, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = fg)
+            Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = fg)
+            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = fg.copy(alpha = 0.82f))
+        }
     }
 }

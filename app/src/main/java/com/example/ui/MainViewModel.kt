@@ -1,15 +1,18 @@
 package com.example.ui
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.DailyPulseApp
 import com.example.data.local.BookmarkedMcqEntity
 import com.example.data.local.CurrentAffairEntity
+import com.example.data.local.CustomCardEntity
 import com.example.data.local.FlashcardReviewEntity
 import com.example.data.local.MathFormulaEntity
 import com.example.data.local.PaperQuestionEntity
 import com.example.data.local.QuestionPaperEntity
+import com.example.data.local.QuestionTelemetryEntity
 import com.example.data.local.ScienceNoteEntity
 import com.example.data.local.StateExamNoteEntity
 import com.example.data.local.StaticGkEntity
@@ -25,16 +28,24 @@ import com.example.ui.state.MainUiState
 import com.example.ui.state.PapersMode
 import com.example.ui.state.StudySection
 import com.example.ui.state.SubjectScore
+import com.example.data.local.JobVacancyEntity
+import com.example.data.local.StudyLibraryEntity
+import com.example.ui.state.AppUpdateUiState
+import com.example.util.AppUpdateManager
+import com.example.util.AudioQuizManager
 import com.example.util.BriefTtsManager
+import com.example.util.LocalBackupManager
 import com.example.util.PdfDigestExporter
 import com.example.util.ScorecardSharer
 import com.example.util.SolvedPaperPdfExporter
+import com.example.util.UpdateCheckResult
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -46,6 +57,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = app.repository
     private val prefsManager = app.preferencesManager
     private val ttsManager = BriefTtsManager(app)
+    private val audioQuizManager = AudioQuizManager(app)
 
     private val _uiState = MutableStateFlow(MainUiState(isOffline = !repository.isNetworkAvailable()))
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
@@ -53,11 +65,65 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var timerJob: Job? = null
 
     init {
-        viewModelScope.launch { repository.seedIfNeeded() }
+        _uiState.update { it.copy(feedSourceNames = repository.feedSources.map { s -> "${s.name} (${s.defaultCategory})" }) }
+        viewModelScope.launch {
+            repository.seedIfNeeded()
+            val counts = repository.seedHeavyLibraryIfNeeded()
+            val quotes = repository.getAllQuotes()
+            val dayOfYear = SimpleDateFormat("D", Locale.US).format(Date()).toIntOrNull() ?: 1
+            val pickedQuote = if (quotes.isNotEmpty()) quotes[dayOfYear % quotes.size] else null
+            val mShort = SimpleDateFormat("MMM", Locale.US).format(Date())
+            val dStr = SimpleDateFormat("dd", Locale.US).format(Date())
+            val todayAlm = repository.getAlmanacForDate(mShort, dStr)
+                .ifEmpty { repository.getAlmanacByMonth(mShort).take(3) }
+            _uiState.update {
+                it.copy(
+                    libraryCounts = counts,
+                    dailyQuote = pickedQuote,
+                    todayAlmanacItems = todayAlm
+                )
+            }
+        }
+        viewModelScope.launch {
+            repository.libraryBookmarkCount.collect { cnt ->
+                _uiState.update { it.copy(libraryBookmarkCount = cnt) }
+            }
+        }
 
         viewModelScope.launch {
             ttsManager.state.collect { playback ->
                 _uiState.update { it.copy(ttsState = playback) }
+            }
+        }
+
+        viewModelScope.launch {
+            audioQuizManager.state.collect { aq ->
+                _uiState.update { it.copy(audioQuizState = aq) }
+            }
+        }
+
+        viewModelScope.launch {
+            combine(
+                repository.customCards,
+                repository.questionTelemetry,
+                repository.jobVacancies
+            ) { cards, tel, jobs -> Triple(cards, tel, jobs) }
+                .collect { (cards, tel, jobs) ->
+                    _uiState.update { it.copy(customCards = cards, questionTelemetry = tel, jobVacancies = jobs) }
+                }
+        }
+
+        // Auto-check GitHub Releases once per 12h if enabled and configured
+        viewModelScope.launch {
+            val prefs = prefsManager.preferencesFlow.first()
+            val twelveHoursMs = 12L * 60L * 60L * 1000L
+            val now = System.currentTimeMillis()
+            if (prefs.autoCheckUpdates &&
+                AppUpdateManager.isValidRepoSlug(prefs.updateRepoSlug) &&
+                repository.isNetworkAvailable() &&
+                (now - prefs.lastUpdateCheckMillis > twelveHoursMs)
+            ) {
+                checkForAppUpdate(prefs.updateRepoSlug, isAutoCheck = true)
             }
         }
 
@@ -166,7 +232,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         showAnalytics = false,
         showGlobalSearch = false,
         showCsTools = false,
-        showPlanner = false
+        showPlanner = false,
+        showOmrReader = false,
+        showCustomDecks = false,
+        showAudioQuiz = false,
+        showDailyPlan = false,
+        showJobVacancies = false,
+        showSchoolBooks = false,
+        showCourseSyllabus = false,
+        showQuotesAlmanac = false,
+        showVaultBrowser = false
     )
 
     fun selectTab(tab: AppTab) {
@@ -230,6 +305,42 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setShowPlanner(show: Boolean) {
         _uiState.update { it.clearOverlays().copy(showPlanner = show) }
+    }
+
+    fun setShowOmrReader(show: Boolean) {
+        _uiState.update { it.clearOverlays().copy(showOmrReader = show) }
+    }
+
+    fun setShowCustomDecks(show: Boolean) {
+        _uiState.update { it.clearOverlays().copy(showCustomDecks = show) }
+    }
+
+    fun setShowAudioQuiz(show: Boolean) {
+        _uiState.update { it.clearOverlays().copy(showAudioQuiz = show) }
+    }
+
+    fun setShowDailyPlan(show: Boolean) {
+        _uiState.update { it.clearOverlays().copy(showDailyPlan = show) }
+    }
+
+    fun setShowJobVacancies(show: Boolean) {
+        _uiState.update { it.clearOverlays().copy(showJobVacancies = show) }
+    }
+
+    fun setShowSchoolBooks(show: Boolean) {
+        _uiState.update { it.clearOverlays().copy(showSchoolBooks = show) }
+    }
+
+    fun setShowCourseSyllabus(show: Boolean) {
+        _uiState.update { it.clearOverlays().copy(showCourseSyllabus = show) }
+    }
+
+    fun setShowQuotesAlmanac(show: Boolean) {
+        _uiState.update { it.clearOverlays().copy(showQuotesAlmanac = show) }
+    }
+
+    fun setShowVaultBrowser(show: Boolean) {
+        _uiState.update { it.clearOverlays().copy(showVaultBrowser = show) }
     }
 
     fun setShowCustomMockBuilder(show: Boolean) {
@@ -297,6 +408,135 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun toggleStateExamBookmark(id: String, current: Boolean) = viewModelScope.launch { repository.toggleStateExamBookmark(id, !current) }
     fun toggleScienceBookmark(id: String, current: Boolean) = viewModelScope.launch { repository.toggleScienceBookmark(id, !current) }
     fun toggleMathBookmark(id: String, current: Boolean) = viewModelScope.launch { repository.toggleMathBookmark(id, !current) }
+    fun toggleJobBookmark(id: String, current: Boolean) = viewModelScope.launch { repository.toggleJobBookmark(id, !current) }
+
+    // --- GitHub Releases Self-Update (Auto + Manual + Over-Install) ---
+    fun saveUpdateSettings(repoSlug: String, autoCheck: Boolean) {
+        val cleaned = AppUpdateManager.sanitizeRepoSlug(repoSlug)
+        viewModelScope.launch { prefsManager.setUpdateSettings(cleaned, autoCheck) }
+    }
+
+    fun checkForAppUpdate(repoSlug: String = _uiState.value.preferences.updateRepoSlug, isAutoCheck: Boolean = false) {
+        val cleanSlug = AppUpdateManager.sanitizeRepoSlug(repoSlug)
+        if (_uiState.value.updateState.isChecking || _uiState.value.updateState.isDownloading) return
+        if (!AppUpdateManager.isValidRepoSlug(cleanSlug)) {
+            if (!isAutoCheck) {
+                _uiState.update {
+                    it.copy(updateState = it.updateState.copy(statusMessage = "Enter a valid GitHub repo (e.g. owner/DailyPulse)."))
+                }
+            }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(updateState = it.updateState.copy(isChecking = true, statusMessage = null))
+            }
+            val result = AppUpdateManager.checkGitHubRelease(cleanSlug)
+            prefsManager.recordUpdateCheck(System.currentTimeMillis())
+            when (result) {
+                is UpdateCheckResult.Success -> {
+                    val info = result.info
+                    val msg = when {
+                        info.isUpdateAvailable && info.apkDownloadUrl.isNotBlank() ->
+                            "New version ${info.tagName} available!"
+                        info.isUpdateAvailable ->
+                            "Release ${info.tagName} found, but no .apk asset is attached."
+                        else -> "You are on the latest version (v${com.example.BuildConfig.VERSION_NAME})."
+                    }
+                    _uiState.update {
+                        it.copy(
+                            updateState = AppUpdateUiState(
+                                releaseInfo = info,
+                                statusMessage = msg,
+                                showUpdateDialog = info.isUpdateAvailable && info.apkDownloadUrl.isNotBlank()
+                            )
+                        )
+                    }
+                }
+                is UpdateCheckResult.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            updateState = it.updateState.copy(
+                                isChecking = false,
+                                statusMessage = if (isAutoCheck) null else result.message
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun downloadAndInstallUpdate() {
+        val info = _uiState.value.updateState.releaseInfo ?: return
+        if (info.apkDownloadUrl.isBlank() || _uiState.value.updateState.isDownloading) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    updateState = it.updateState.copy(
+                        isDownloading = true,
+                        downloadProgressPct = 0,
+                        showUpdateDialog = false,
+                        statusMessage = "Downloading ${info.tagName}…"
+                    )
+                )
+            }
+            val result = AppUpdateManager.downloadApk(app, info.apkDownloadUrl) { pct ->
+                _uiState.update {
+                    it.copy(updateState = it.updateState.copy(downloadProgressPct = pct))
+                }
+            }
+            result.fold(
+                onSuccess = { apkFile ->
+                    val canInstall = AppUpdateManager.canRequestPackageInstalls(app)
+                    _uiState.update {
+                        it.copy(
+                            updateState = it.updateState.copy(
+                                isDownloading = false,
+                                downloadProgressPct = 100,
+                                downloadedApkFile = apkFile,
+                                needsInstallPermission = !canInstall,
+                                statusMessage = if (canInstall) {
+                                    "Update downloaded. Launching installer…"
+                                } else {
+                                    "Allow unknown app installs for DailyPulse, then tap Install."
+                                }
+                            )
+                        )
+                    }
+                    if (canInstall) {
+                        AppUpdateManager.launchApkInstaller(app, apkFile)
+                    }
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(
+                            updateState = it.updateState.copy(
+                                isDownloading = false,
+                                statusMessage = "Download failed: ${err.localizedMessage ?: "unknown error"}"
+                            )
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun installDownloadedApk() {
+        val file = _uiState.value.updateState.downloadedApkFile ?: return
+        if (!file.exists()) {
+            _uiState.update { it.copy(statusBannerMessage = "Update APK missing — please download again") }
+            return
+        }
+        val launched = AppUpdateManager.launchApkInstaller(app, file)
+        if (!launched) {
+            _uiState.update { it.copy(statusBannerMessage = "Could not open Android package installer") }
+        }
+    }
+
+    fun dismissUpdateDialog() {
+        _uiState.update { it.copy(updateState = it.updateState.copy(showUpdateDialog = false)) }
+    }
 
     fun togglePaperDownloaded(paperId: String, current: Boolean) {
         viewModelScope.launch {
@@ -609,8 +849,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val formatted = formatScore(finalScore)
         val scoreInt = (finalScore * 100).toInt()
 
+        val telemetryList = session.questions.mapNotNull { q ->
+            val picked = session.selectedAnswers[q.id] ?: return@mapNotNull null
+            QuestionTelemetryEntity(
+                questionId = q.id,
+                subject = q.subject,
+                isCorrect = picked == q.correctIndex,
+                timeSeconds = (session.questionTimeSeconds[q.id] ?: 0).coerceAtLeast(1),
+                timestampMillis = System.currentTimeMillis()
+            )
+        }
+
         viewModelScope.launch {
             repository.recordPaperAttempt(paper, scoreInt, formatted, correct, wrong, session.questions.size, finalScore, maxMarks)
+            repository.recordQuestionTelemetry(telemetryList)
             wrongPairs.forEach { (q, wrongIdx) -> repository.recordMistake(q, paper.title, wrongIdx) }
             // Auto-remove mastered questions when answered right inside Mistake Drill
             if (paper.id.startsWith("mistake_drill_")) {
@@ -799,9 +1051,177 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // --- Custom Decks, CSV Import, Backup/Restore, OMR Key Loader, Audio Quiz ---
+    fun saveCustomCard(card: CustomCardEntity) {
+        viewModelScope.launch {
+            repository.saveCustomCard(card)
+            _uiState.update { it.copy(statusBannerMessage = "Saved to '${card.deck}' deck") }
+        }
+    }
+
+    fun importCustomCards(cards: List<CustomCardEntity>) {
+        viewModelScope.launch {
+            repository.saveCustomCards(cards)
+            _uiState.update { it.copy(statusBannerMessage = "Imported ${cards.size} cards from CSV") }
+        }
+    }
+
+    fun deleteCustomCard(id: String) {
+        viewModelScope.launch { repository.deleteCustomCard(id) }
+    }
+
+    fun practiceCustomMcqs() {
+        val customMcqs = _uiState.value.customCards.filter { it.cardType == "MCQ" }
+        if (customMcqs.isEmpty()) {
+            _uiState.update { it.copy(statusBannerMessage = "Add at least 1 custom MCQ first") }
+            return
+        }
+        val paper = QuestionPaperEntity(
+            id = "custom_deck_${System.currentTimeMillis()}",
+            exam = "Custom Deck",
+            title = "My Custom MCQs (${customMcqs.size} Qs)",
+            year = 2026,
+            durationMinutes = customMcqs.size.coerceAtLeast(3),
+            totalMarks = customMcqs.size,
+            questionCount = customMcqs.size,
+            isMockTest = false,
+            marksPerCorrect = 1.0,
+            negativeMark = 0.0,
+            patternSummary = "Personal MCQ Deck",
+            sectionsSummary = "${customMcqs.size} user-authored questions"
+        )
+        val questions = customMcqs.mapIndexed { idx, c ->
+            PaperQuestionEntity(
+                id = c.id,
+                paperId = paper.id,
+                questionNumber = idx + 1,
+                subject = c.deck,
+                questionText = c.frontOrQuestion,
+                optionA = c.optionA,
+                optionB = c.optionB,
+                optionC = c.optionC,
+                optionD = c.optionD,
+                correctIndex = c.correctIndex.coerceIn(0, 3),
+                explanation = c.backOrExplanation.ifBlank { "Custom MCQ answer" }
+            )
+        }
+        _uiState.update { it.clearOverlays() }
+        launchSession(paper, questions)
+    }
+
+    fun exportBackupJson(uri: Uri) {
+        viewModelScope.launch {
+            val outcome = LocalBackupManager.exportToUri(app, uri, app.database)
+            _uiState.update { it.copy(statusBannerMessage = outcome.message) }
+        }
+    }
+
+    fun importBackupJson(uri: Uri) {
+        viewModelScope.launch {
+            val outcome = LocalBackupManager.importFromUri(app, uri, app.database)
+            _uiState.update { it.copy(statusBannerMessage = outcome.message) }
+        }
+    }
+
+    suspend fun loadPaperAnswerKey(paperId: String): Map<Int, Int> {
+        return repository.getQuestions(paperId).associate { it.questionNumber to it.correctIndex }
+    }
+
+    fun startAudioQuizSource(sourceKey: String) {
+        val state = _uiState.value
+        val lang = state.preferences.languageCode
+        viewModelScope.launch {
+            val (title, questions) = when {
+                sourceKey == "DAILY_CA" -> {
+                    val built = repository.buildDailyCurrentAffairsQuiz(state.currentAffairs)
+                    if (built != null) built.first.title to built.second else "" to emptyList()
+                }
+                sourceKey == "MISTAKES" -> {
+                    val qs = state.mistakes.mapIndexed { idx, m ->
+                        PaperQuestionEntity(
+                            id = m.id, paperId = "aq_m", questionNumber = idx + 1, subject = m.subject,
+                            questionText = m.questionText, optionA = m.optionA, optionB = m.optionB,
+                            optionC = m.optionC, optionD = m.optionD, correctIndex = m.correctIndex,
+                            explanation = m.explanation
+                        )
+                    }
+                    "Mistake Book Audio Drill" to qs
+                }
+                sourceKey == "SAVED_MCQS" -> {
+                    val qs = state.bookmarkedMcqs.values.mapIndexed { idx, b ->
+                        PaperQuestionEntity(
+                            id = b.questionId, paperId = "aq_b", questionNumber = idx + 1, subject = b.subject,
+                            questionText = b.questionText, optionA = b.optionA, optionB = b.optionB,
+                            optionC = b.optionC, optionD = b.optionD, correctIndex = b.correctIndex,
+                            explanation = b.explanation
+                        )
+                    }
+                    "Bookmarked MCQs Audio Drill" to qs
+                }
+                sourceKey == "HINDI" -> {
+                    val (p, qs) = repository.buildGrammarQuiz("hindi")
+                    p.title to qs
+                }
+                sourceKey == "ENGLISH" -> {
+                    val (p, qs) = repository.buildGrammarQuiz("english")
+                    p.title to qs
+                }
+                sourceKey.startsWith("PAPER:") -> {
+                    val pid = sourceKey.removePrefix("PAPER:")
+                    val pTitle = state.questionPapers.firstOrNull { it.id == pid }?.title ?: "Paper Audio Quiz"
+                    pTitle to repository.getQuestions(pid)
+                }
+                else -> "" to emptyList()
+            }
+            if (questions.isEmpty()) {
+                _uiState.update { it.copy(statusBannerMessage = "No questions available in this source") }
+            } else {
+                audioQuizManager.startQueue(title, questions, lang, state.audioQuizState.pauseDurationSeconds)
+            }
+        }
+    }
+
+    fun setAudioQuizPauseDuration(sec: Int) = audioQuizManager.setPauseDuration(sec)
+    fun toggleAudioQuizPause() = audioQuizManager.togglePause()
+    fun skipAudioQuizPrev() = audioQuizManager.skipPrev()
+    fun skipAudioQuizNext() = audioQuizManager.skipNext()
+    fun stopAudioQuiz() = audioQuizManager.stop()
+
+    fun gradeAudioQuizItem(gotIt: Boolean, question: PaperQuestionEntity) {
+        audioQuizManager.markSelfGrade(gotIt)
+        if (!gotIt) {
+            viewModelScope.launch {
+                val wrongOpt = (question.correctIndex + 1) % 4
+                repository.recordMistake(question, _uiState.value.audioQuizState.sourceTitle.ifBlank { "Audio Quiz" }, wrongOpt)
+                _uiState.update { it.copy(statusBannerMessage = "Added to Mistake Book") }
+            }
+        }
+    }
+
+    // --- 10,000+ Offline Library Queries & Bookmarks ---
+    suspend fun querySchoolBooks(
+        board: String, level: String, stream: String, query: String, savedOnly: Boolean, limit: Int
+    ): List<StudyLibraryEntity> = repository.queryLibrary("SCHOOL", board, level, stream, query, savedOnly, limit)
+
+    suspend fun queryCourseSyllabus(
+        univ: String, level: String, query: String, savedOnly: Boolean, limit: Int
+    ): List<StudyLibraryEntity> = repository.queryLibrary("COURSE", univ, level, "All", query, savedOnly, limit)
+
+    suspend fun queryVaultItems(
+        category: String, query: String, savedOnly: Boolean, limit: Int
+    ): List<StudyLibraryEntity> = repository.queryLibrary("VAULT", category, "All", "All", query, savedOnly, limit)
+
+    suspend fun loadAllQuotes(): List<StudyLibraryEntity> = repository.getAllQuotes()
+    suspend fun loadAlmanacByMonth(monthShort: String): List<StudyLibraryEntity> = repository.getAlmanacByMonth(monthShort)
+
+    fun toggleLibraryBookmark(item: StudyLibraryEntity) {
+        viewModelScope.launch { repository.toggleLibraryBookmark(item.id, item.isBookmarked) }
+    }
+
     override fun onCleared() {
         timerJob?.cancel()
         ttsManager.shutdown()
+        audioQuizManager.shutdown()
         super.onCleared()
     }
 

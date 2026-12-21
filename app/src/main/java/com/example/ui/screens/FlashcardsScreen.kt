@@ -52,6 +52,7 @@ import com.example.ui.components.TagPill
 import com.example.ui.state.MainUiState
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalAccents
+import com.example.util.LocalAppStrings
 
 private data class Flashcard(
     val id: String,
@@ -72,7 +73,7 @@ fun FlashcardsScreen(
 ) {
     BackHandler { onBack() }
     val accents = LocalAccents.current
-    val decks = listOf("All", "RPSC CI", "Rajasthan GK", "Hindi", "English", "Static GA", "State Exams", "Science", "Maths")
+    val decks = listOf("All", "Custom", "RPSC CI", "Rajasthan GK", "Hindi", "English", "Static GA", "State Exams", "Science", "Maths")
     var selectedDeck by remember { mutableStateOf("All") }
     var dueOnly by remember { mutableStateOf(false) }
     var shuffleSeed by remember { mutableIntStateOf(0) }
@@ -82,9 +83,12 @@ fun FlashcardsScreen(
 
     val cards = remember(
         state.staticGk, state.stateExamNotes, state.scienceNotes, state.mathFormulas,
-        state.flashcardReviews, selectedDeck, dueOnly, shuffleSeed
+        state.customCards, state.flashcardReviews, selectedDeck, dueOnly, shuffleSeed
     ) {
         val list = buildList {
+            state.customCards.filter { it.cardType == "FLASHCARD" }.forEach {
+                add(Flashcard("cu_${it.id}", "Custom", it.deck, it.frontOrQuestion, it.backOrExplanation, it.tip))
+            }
             state.staticGk.forEach {
                 add(Flashcard("gk_${it.id}", "Static GA", it.section, it.title, it.keyFact, it.bulletPoints.split("\n").firstOrNull().orEmpty()))
             }
@@ -148,8 +152,9 @@ fun FlashcardsScreen(
             IconButton(onClick = onBack, modifier = Modifier.testTag("flashcards_back_button")) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
             }
+            val strings = LocalAppStrings.current
             Column(modifier = Modifier.weight(1f)) {
-                Text("Flashcards Revision", style = MaterialTheme.typography.headlineSmall)
+                Text(strings.flashcardsTitle, style = MaterialTheme.typography.headlineSmall)
                 Text(
                     text = if (cards.isEmpty()) "0 cards" else "Card ${safeIndex + 1} of ${cards.size} · Tap card to flip",
                     style = MaterialTheme.typography.bodySmall,

@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">DailyPulse</string>
+    <string name="notification_channel_name">दैनिक करेंट अफेयर्स</string>
+    <string name="notification_channel_desc">दैनिक वन-लाइनर समसामयिकी और परीक्षा रिवीज़न अलर्ट</string>
+    <string name="nav_dashboard">होम</string>
+    <string name="nav_affairs">करेंट</string>
+    <string name="nav_study">अध्ययन</string>
+    <string name="nav_papers">पेपर</string>
+    <string name="widget_fact_label">DailyPulse आज का तथ्य</string>
+    <string name="shortcut_daily_quiz">दैनिक क्विज़</string>
+    <string name="shortcut_omr_reader">OMR रीडर</string>
+    <string name="shortcut_cs_tools">CS व SQL लैब</string>
+    <string name="shortcut_planner">अध्ययन योजना</string>
+    <string name="shortcut_govt_jobs">सरकारी नौकरी</string>
+</resources>

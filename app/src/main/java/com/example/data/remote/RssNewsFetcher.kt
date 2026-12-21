@@ -3,6 +3,11 @@ package com.example.data.remote
 import android.util.Xml
 import com.example.data.local.CurrentAffairEntity
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -19,68 +24,174 @@ import java.util.concurrent.TimeUnit
 data class FeedSource(
     val name: String,
     val url: String,
-    val defaultCategory: String
+    val defaultCategory: String,
+    val region: String = "India"
 )
 
 data class FeedSyncResult(
     val fetchedItems: List<CurrentAffairEntity>,
     val successfulFeeds: Int,
+    val totalFeeds: Int,
+    val duplicatesRemoved: Int,
     val errorMessage: String? = null
 )
 
 class RssNewsFetcher {
     private val client = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(12, TimeUnit.SECONDS)
+        .connectTimeout(7, TimeUnit.SECONDS)
+        .readTimeout(9, TimeUnit.SECONDS)
         .followRedirects(true)
+        .followSslRedirects(true)
         .build()
 
-    private val sources = listOf(
-        FeedSource("BBC World", "https://feeds.bbci.co.uk/news/world/rss.xml", "International"),
-        FeedSource("BBC Science", "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml", "Science & Tech"),
-        FeedSource("BBC Business", "https://feeds.bbci.co.uk/news/business/rss.xml", "Economy"),
-        FeedSource("The Hindu", "https://www.thehindu.com/news/national/feeder/default.rss", "National")
+    /** 26 curated public HTTPS RSS/Atom feeds covering National, Economy, Sci-Tech, Defence, Environment, Sports & World. */
+    val sources: List<FeedSource> = listOf(
+        // National & Governance
+        FeedSource("The Hindu National", "https://www.thehindu.com/news/national/feeder/default.rss", "National", "India"),
+        FeedSource("Indian Express India", "https://indianexpress.com/section/india/feed/", "National", "India"),
+        FeedSource("Times of India", "https://timesofindia.indiatimes.com/rssfeeds/-2128936835.cms", "National", "India"),
+        FeedSource("NDTV India", "https://feeds.feedburner.com/ndtvnews-india-news", "National", "India"),
+        FeedSource("Hindustan Times", "https://www.hindustantimes.com/feeds/rss/india-news/rssfeed.xml", "National", "India"),
+        FeedSource("Deccan Herald", "https://www.deccanherald.com/india.rss", "National", "India"),
+        FeedSource("PIB / Govt India News", "https://news.google.com/rss/search?q=site:pib.gov.in&hl=en-IN&gl=IN&ceid=IN:en", "National", "India"),
+        FeedSource("India Education & Exams", "https://news.google.com/rss/search?q=UPSC+OR+SSC+OR+RPSC+OR+NCERT+exam+India&hl=en-IN&gl=IN&ceid=IN:en", "National", "India"),
+
+        // Economy, Banking & Business
+        FeedSource("BBC Business", "https://feeds.bbci.co.uk/news/business/rss.xml", "Economy", "Global"),
+        FeedSource("The Hindu Business", "https://www.thehindu.com/business/Economy/feeder/default.rss", "Economy", "India"),
+        FeedSource("Economic Times", "https://economictimes.indiatimes.com/news/economy/rssfeeds/1373380680.cms", "Economy", "India"),
+        FeedSource("LiveMint Economy", "https://www.livemint.com/rss/economy", "Economy", "India"),
+        FeedSource("Business Standard", "https://www.business-standard.com/rss/economy-policy-102.rss", "Economy", "India"),
+        FeedSource("RBI & Banking Updates", "https://news.google.com/rss/search?q=RBI+monetary+policy+OR+India+GDP+inflation&hl=en-IN&gl=IN&ceid=IN:en", "Economy", "India"),
+
+        // Science, Space & Tech
+        FeedSource("BBC Science", "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml", "Science & Tech", "Global"),
+        FeedSource("The Hindu Sci-Tech", "https://www.thehindu.com/sci-tech/science/feeder/default.rss", "Science & Tech", "India"),
+        FeedSource("NASA Breaking News", "https://www.nasa.gov/rss/dyn/breaking_news.rss", "Science & Tech", "Global"),
+        FeedSource("ScienceDaily", "https://www.sciencedaily.com/rss/top/science.xml", "Science & Tech", "Global"),
+        FeedSource("Phys.org", "https://phys.org/rss-feed/", "Science & Tech", "Global"),
+        FeedSource("ISRO & Space Updates", "https://news.google.com/rss/search?q=ISRO+satellite+OR+mission+India&hl=en-IN&gl=IN&ceid=IN:en", "Science & Tech", "India"),
+
+        // World / International
+        FeedSource("BBC World", "https://feeds.bbci.co.uk/news/world/rss.xml", "International", "Global"),
+        FeedSource("Al Jazeera", "https://www.aljazeera.com/xml/rss/all.xml", "International", "Global"),
+        FeedSource("UN News Global", "https://news.un.org/feed/subscribe/en/news/all/rss.xml", "International", "Global"),
+        FeedSource("NPR World", "https://feeds.npr.org/1004/rss.xml", "International", "Global"),
+
+        // Environment, Defence & Sports
+        FeedSource("Guardian Environment", "https://www.theguardian.com/environment/rss", "Environment", "Global"),
+        FeedSource("BBC Sport", "https://feeds.bbci.co.uk/sport/rss.xml", "Sports", "Global"),
+        FeedSource("Indian Defence Brief", "https://news.google.com/rss/search?q=DRDO+OR+Indian+Navy+OR+Indian+Air+Force+exercise&hl=en-IN&gl=IN&ceid=IN:en", "Defence", "India")
     )
 
-    suspend fun fetchDailyOneLiners(): FeedSyncResult = withContext(Dispatchers.IO) {
-        val collected = mutableListOf<CurrentAffairEntity>()
-        var succeeded = 0
-        var lastError: String? = null
-
-        for (source in sources) {
-            try {
-                val request = Request.Builder()
-                    .url(source.url)
-                    .header("User-Agent", "DailyPulseExamPrep/1.0")
-                    .build()
-
-                client.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) {
-                        lastError = "${source.name} returned HTTP ${response.code}"
-                        return@use
-                    }
-                    val xml = response.body?.string().orEmpty()
-                    if (xml.isNotBlank()) {
-                        val parsed = parseRss(xml, source).take(6)
-                        if (parsed.isNotEmpty()) {
-                            succeeded++
-                            collected.addAll(parsed)
-                        }
-                    }
+    suspend fun fetchDailyOneLiners(existingTitles: Set<String> = emptySet()): FeedSyncResult = withContext(Dispatchers.IO) {
+        val semaphore = Semaphore(6)
+        val perSourceResults = coroutineScope {
+            sources.map { source ->
+                async {
+                    semaphore.withPermit { fetchSingleSource(source) }
                 }
-            } catch (e: Exception) {
-                lastError = e.localizedMessage ?: "Network unavailable"
-            }
+            }.awaitAll()
         }
 
+        val succeeded = perSourceResults.count { it.items.isNotEmpty() }
+        val lastError = perSourceResults.firstOrNull { it.error != null }?.error
+        val allRaw = perSourceResults.flatMap { it.items }
+            .sortedByDescending { it.createdAtMillis }
+
+        val (deduped, duplicatesRemoved) = deduplicateItems(allRaw, existingTitles)
+
         FeedSyncResult(
-            fetchedItems = collected.distinctBy { it.id },
+            fetchedItems = deduped,
             successfulFeeds = succeeded,
+            totalFeeds = sources.size,
+            duplicatesRemoved = duplicatesRemoved,
             errorMessage = if (succeeded == 0) (lastError ?: "Could not reach news feeds") else null
         )
     }
 
-    private fun parseRss(xml: String, source: FeedSource): List<CurrentAffairEntity> {
+    private data class SingleFetch(
+        val source: FeedSource,
+        val items: List<CurrentAffairEntity>,
+        val error: String? = null
+    )
+
+    private fun fetchSingleSource(source: FeedSource): SingleFetch {
+        if (!source.url.startsWith("https://")) {
+            return SingleFetch(source, emptyList(), "Skipped insecure feed URL")
+        }
+        return try {
+            val request = Request.Builder()
+                .url(source.url)
+                .header("User-Agent", "DailyPulseExamPrep/2.1 (+https://github.com/amit503591-ui/exam-prep)")
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    return@use SingleFetch(source, emptyList(), "${source.name} returned HTTP ${response.code}")
+                }
+                val xml = response.body?.string().orEmpty()
+                if (xml.isBlank()) {
+                    return@use SingleFetch(source, emptyList(), "${source.name} returned empty feed")
+                }
+                val parsed = parseRssOrAtom(xml, source).take(8)
+                SingleFetch(source, parsed)
+            }
+        } catch (e: Exception) {
+            SingleFetch(source, emptyList(), e.localizedMessage ?: "Network unavailable")
+        }
+    }
+
+    /** Multi-layer deduplication: exact ID, canonical URL, normalized title, and Jaccard token similarity. */
+    private fun deduplicateItems(
+        candidates: List<CurrentAffairEntity>,
+        existingTitles: Set<String>
+    ): Pair<List<CurrentAffairEntity>, Int> {
+        val seenIds = mutableSetOf<String>()
+        val seenUrls = mutableSetOf<String>()
+        val seenNormalizedTitles = mutableSetOf<String>()
+        val seenTokenSets = mutableListOf<Set<String>>()
+
+        // Seed duplicate detector with existing cached database titles
+        for (raw in existingTitles) {
+            val norm = normalizeTitle(raw)
+            if (norm.length >= 10) {
+                seenNormalizedTitles.add(norm)
+                val tokens = significantTokens(norm)
+                if (tokens.size >= 3) seenTokenSets.add(tokens)
+            }
+        }
+
+        val accepted = mutableListOf<CurrentAffairEntity>()
+        var dupCount = 0
+
+        for (item in candidates) {
+            val normTitle = normalizeTitle(item.title)
+            val canonUrl = canonicalizeUrl(item.sourceUrl)
+            val tokens = significantTokens(normTitle)
+
+            val isExactDup = item.id in seenIds ||
+                (canonUrl.isNotBlank() && canonUrl in seenUrls) ||
+                normTitle in seenNormalizedTitles
+
+            val isNearDup = !isExactDup && tokens.size >= 4 && seenTokenSets.any { existing ->
+                jaccard(tokens, existing) >= 0.72
+            }
+
+            if (isExactDup || isNearDup) {
+                dupCount++
+                continue
+            }
+
+            seenIds.add(item.id)
+            if (canonUrl.isNotBlank()) seenUrls.add(canonUrl)
+            seenNormalizedTitles.add(normTitle)
+            if (tokens.size >= 3) seenTokenSets.add(tokens)
+            accepted.add(item)
+        }
+        return accepted to dupCount
+    }
+
+    private fun parseRssOrAtom(xml: String, source: FeedSource): List<CurrentAffairEntity> {
         val results = mutableListOf<CurrentAffairEntity>()
         val parser = Xml.newPullParser()
         parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
@@ -98,12 +209,17 @@ class RssNewsFetcher {
             when (event) {
                 XmlPullParser.START_TAG -> {
                     currentTag = parser.name.lowercase(Locale.US)
-                    if (currentTag == "item") {
+                    if (currentTag == "item" || currentTag == "entry") {
                         insideItem = true
                         title = ""
                         description = ""
                         link = ""
                         pubDate = ""
+                    } else if (insideItem && currentTag == "link") {
+                        val href = parser.getAttributeValue(null, "href")
+                        if (!href.isNullOrBlank()) {
+                            link = href
+                        }
                     }
                 }
                 XmlPullParser.TEXT -> {
@@ -111,19 +227,19 @@ class RssNewsFetcher {
                         val txt = parser.text ?: ""
                         when (currentTag) {
                             "title" -> title += txt
-                            "description" -> description += txt
-                            "link" -> link += txt
-                            "pubdate" -> pubDate += txt
+                            "description", "summary", "content" -> if (description.length < 1200) description += txt
+                            "link" -> if (link.isBlank()) link += txt
+                            "pubdate", "updated", "published", "dc:date" -> if (pubDate.isBlank()) pubDate += txt
                         }
                     }
                 }
                 XmlPullParser.END_TAG -> {
                     val tag = parser.name.lowercase(Locale.US)
-                    if (tag == "item" && insideItem) {
+                    if ((tag == "item" || tag == "entry") && insideItem) {
                         insideItem = false
-                        val cleanTitle = cleanHtml(title)
+                        val cleanTitle = stripPublisherSuffix(cleanHtml(title))
                         val cleanDesc = cleanHtml(description)
-                        if (cleanTitle.length >= 12) {
+                        if (cleanTitle.length >= 14) {
                             val date = parsePubDate(pubDate.trim()) ?: Date()
                             results.add(buildEntity(cleanTitle, cleanDesc, link.trim(), date, source))
                         }
@@ -168,13 +284,15 @@ class RssNewsFetcher {
 
         val category = classifyCategory("$title $desc", source.defaultCategory)
         val examTags = deriveExamTags(category)
-        val id = "live_" + sha256("$dateIso|$title").take(14)
+        val normalized = normalizeTitle(title)
+        val id = "live_" + sha256(normalized).take(16)
+        val safeLink = if (link.startsWith("https://")) link else ""
 
         return CurrentAffairEntity(
             id = id,
             title = title,
             oneLiner = oneLiner,
-            detail = if (desc.length > oneLiner.length) desc else "$oneLiner\n\nSynced live from ${source.name} and cached offline for exam revision.",
+            detail = if (desc.length > oneLiner.length) desc else "$oneLiner\n\nSynced from ${source.name} (${source.region}) and cached offline for revision.",
             dateIso = dateIso,
             weekKey = weekKey,
             weekLabel = weekLabel,
@@ -184,22 +302,61 @@ class RssNewsFetcher {
             category = category,
             examTags = examTags,
             source = source.name,
-            sourceUrl = link,
+            sourceUrl = safeLink,
             isFromLiveFeed = true,
             createdAtMillis = date.time
         )
     }
 
+    private fun stripPublisherSuffix(title: String): String {
+        val idxDash = title.lastIndexOf(" - ")
+        if (idxDash > 24) return title.substring(0, idxDash).trim()
+        val idxPipe = title.lastIndexOf(" | ")
+        if (idxPipe > 24) return title.substring(0, idxPipe).trim()
+        return title.trim()
+    }
+
+    fun normalizeTitle(title: String): String =
+        stripPublisherSuffix(title)
+            .lowercase(Locale.US)
+            .replace(Regex("[^a-z0-9\\u0900-\\u097F\\s]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+
+    private fun canonicalizeUrl(raw: String): String {
+        if (!raw.startsWith("https://")) return ""
+        val noQuery = raw.substringBefore('?').substringBefore('#').trimEnd('/')
+        return noQuery.lowercase(Locale.US)
+    }
+
+    private val stopWords = setOf(
+        "the", "and", "for", "with", "that", "this", "from", "are", "was", "were",
+        "has", "have", "had", "will", "into", "over", "after", "about", "says", "said",
+        "new", "india", "indian", "news", "latest", "report", "today", "amid"
+    )
+
+    private fun significantTokens(normalized: String): Set<String> =
+        normalized.split(' ')
+            .filter { it.length >= 3 && it !in stopWords }
+            .toSet()
+
+    private fun jaccard(a: Set<String>, b: Set<String>): Double {
+        if (a.isEmpty() || b.isEmpty()) return 0.0
+        val intersection = a.count { it in b }
+        val union = a.size + b.size - intersection
+        return if (union == 0) 0.0 else intersection.toDouble() / union.toDouble()
+    }
+
     private fun classifyCategory(text: String, fallback: String): String {
         val lower = text.lowercase(Locale.US)
         return when {
-            listOf("isro", "nasa", "space", "satellite", "quantum", "vaccine", "ai ", "research", "science", "solar").any { it in lower } -> "Science & Tech"
-            listOf("climate", "emission", "carbon", "wildlife", "forest", "flood", "glacier", "renewable", "environment").any { it in lower } -> "Environment"
-            listOf("army", "navy", "air force", "missile", "defence", "defense", "military", "submarine", "exercise").any { it in lower } -> "Defence"
-            listOf("rbi", "gdp", "inflation", "bank", "economy", "market", "tariff", "trade", "budget", "currency", "rate").any { it in lower } -> "Economy"
-            listOf("olympic", "cricket", "football", "chess", "tennis", "championship", "medal", "cup", "tournament").any { it in lower } -> "Sports"
-            listOf("nobel", "award", "prize", "honour", "honor", "winner", "booker", "oscar").any { it in lower } -> "Awards"
-            listOf("parliament", "supreme court", "minister", "bill", "cabinet", "constitution", "india").any { it in lower } -> "National"
+            listOf("isro", "nasa", "space", "satellite", "quantum", "vaccine", "ai ", "research", "science", "solar", "drdo tech", "semiconductor").any { it in lower } -> "Science & Tech"
+            listOf("climate", "emission", "carbon", "wildlife", "forest", "flood", "glacier", "renewable", "environment", "cop", "biodiversity").any { it in lower } -> "Environment"
+            listOf("army", "navy", "air force", "missile", "defence", "defense", "military", "submarine", "exercise", "drdo").any { it in lower } -> "Defence"
+            listOf("rbi", "gdp", "inflation", "bank", "economy", "market", "tariff", "trade", "budget", "currency", "rate", "sensex", "gst").any { it in lower } -> "Economy"
+            listOf("olympic", "cricket", "football", "chess", "tennis", "championship", "medal", "cup", "tournament", "athlete").any { it in lower } -> "Sports"
+            listOf("nobel", "award", "prize", "honour", "honor", "winner", "booker", "oscar", "padma", "bharat ratna").any { it in lower } -> "Awards"
+            listOf("parliament", "supreme court", "minister", "bill", "cabinet", "constitution", "scheme", "yojana", "election").any { it in lower } -> "National"
             else -> fallback
         }
     }
@@ -219,7 +376,9 @@ class RssNewsFetcher {
         val patterns = listOf(
             "EEE, dd MMM yyyy HH:mm:ss Z",
             "EEE, dd MMM yyyy HH:mm:ss zzz",
-            "yyyy-MM-dd'T'HH:mm:ss'Z'"
+            "yyyy-MM-dd'T'HH:mm:ss'Z'",
+            "yyyy-MM-dd'T'HH:mm:ssXXX",
+            "yyyy-MM-dd"
         )
         for (p in patterns) {
             try {
@@ -243,6 +402,10 @@ class RssNewsFetcher {
             .replace("&lt;", "<")
             .replace("&gt;", ">")
             .replace("&nbsp;", " ")
+            .replace(Regex("&#(\\d+);")) { m ->
+                val code = m.groupValues[1].toIntOrNull()
+                if (code != null && code in 32..126) code.toChar().toString() else " "
+            }
             .replace(Regex("\\s+"), " ")
             .trim()
     }
