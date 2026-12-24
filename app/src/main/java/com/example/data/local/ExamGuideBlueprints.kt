@@ -36,8 +36,12 @@ data class ExamBlueprint(
 
 object ExamGuideBlueprints {
 
+    private val extraBlueprintMap: Map<String, ExamBlueprint> by lazy {
+        ExtraExamBlueprints.buildAll()
+    }
+
     fun forJob(job: JobVacancyEntity): ExamBlueprint {
-        return blueprintMap[job.id] ?: fallbackBlueprint(job)
+        return blueprintMap[job.id] ?: extraBlueprintMap[job.id] ?: fallbackBlueprint(job)
     }
 
     private fun fallbackBlueprint(job: JobVacancyEntity): ExamBlueprint = ExamBlueprint(

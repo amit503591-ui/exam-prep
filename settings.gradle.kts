@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "DailyPulse"
+rootProject.name = "Daily Exam Prep"
 
 include(":app")

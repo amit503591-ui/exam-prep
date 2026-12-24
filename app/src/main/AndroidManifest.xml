@@ -51,6 +51,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".notifications.DeadlineAlertReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".notifications.BootReceiver"
             android:exported="false">
             <intent-filter>

@@ -237,9 +237,7 @@ class StudyRepository(
                 paperDao.insertPapersIgnore(megaPapers)
                 paperDao.insertQuestionsIgnore(megaQuestions)
             }
-            if (jobVacancyDao.count() == 0) {
-                jobVacancyDao.insertAllIgnore(SeedJobVacancies.items())
-            }
+            jobVacancyDao.insertAllIgnore(SeedJobVacancies.items())
         }
     }
 

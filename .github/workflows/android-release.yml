@@ -16,7 +16,7 @@ on:
       release_notes:
         description: "Optional release notes"
         required: false
-        default: "Automated signed release of DailyPulse."
+        default: "Automated signed release of Daily Exam Prep."
 
 permissions:
   contents: write
@@ -40,10 +40,10 @@ jobs:
           GRADLE_VER=$(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' app/build.gradle.kts | head -n 1)
           GRADLE_CODE=$(sed -nE 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*([0-9]+).*/\1/p' app/build.gradle.kts | head -n 1)
           if [ -z "$GRADLE_VER" ]; then
-            GRADLE_VER="2.2.0"
+            GRADLE_VER="2.3.0"
           fi
           if [ -z "$GRADLE_CODE" ]; then
-            GRADLE_CODE="4"
+            GRADLE_CODE="5"
           fi
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ github.event.inputs.release_tag }}" ]; then
             TAG="${{ github.event.inputs.release_tag }}"
@@ -111,7 +111,7 @@ jobs:
               -validity 365 \
               -storepass "$TEMP_PASS" \
               -keypass "$TEMP_PASS" \
-              -dname "CN=DailyPulse CI, OU=Mobile, O=DailyPulse, L=Jaipur, ST=RJ, C=IN"
+              -dname "CN=Daily Exam Prep CI, OU=Mobile, O=DailyExamPrep, L=Jaipur, ST=RJ, C=IN"
             echo "KEYSTORE_PATH=${KEYSTORE_FILE}" >> "$GITHUB_ENV"
             echo "STORE_PASSWORD=${TEMP_PASS}" >> "$GITHUB_ENV"
             echo "KEY_PASSWORD=${TEMP_PASS}" >> "$GITHUB_ENV"
@@ -146,7 +146,7 @@ jobs:
             "$APKSIGNER" verify --verbose "$APK_SRC"
           fi
           mkdir -p dist
-          cp "$APK_SRC" "dist/DailyPulse-${TAG}.apk"
+          cp "$APK_SRC" "dist/DailyExamPrep-${TAG}.apk"
 
           if [ "${{ steps.signing.outputs.mode }}" = "persistent" ]; then
             AAB_SRC=$(find app/build/outputs/bundle/release -name "*.aab" | head -n 1)
@@ -154,21 +154,21 @@ jobs:
               echo "::error::Expected release AAB output not found."
               exit 1
             fi
-            cp "$AAB_SRC" "dist/DailyPulse-${TAG}.aab"
-            sha256sum "dist/DailyPulse-${TAG}.apk" "dist/DailyPulse-${TAG}.aab" > "dist/SHA256SUMS.txt"
+            cp "$AAB_SRC" "dist/DailyExamPrep-${TAG}.aab"
+            sha256sum "dist/DailyExamPrep-${TAG}.apk" "dist/DailyExamPrep-${TAG}.aab" > "dist/SHA256SUMS.txt"
             {
               echo "files<<EOF"
-              echo "dist/DailyPulse-${TAG}.apk"
-              echo "dist/DailyPulse-${TAG}.aab"
+              echo "dist/DailyExamPrep-${TAG}.apk"
+              echo "dist/DailyExamPrep-${TAG}.aab"
               echo "dist/SHA256SUMS.txt"
               echo "EOF"
             } >> "$GITHUB_OUTPUT"
             echo "summary=Signed with your persistent upload keystore (includes APK + Play Store AAB + SHA256SUMS for seamless in-app over-install updates)." >> "$GITHUB_OUTPUT"
           else
-            sha256sum "dist/DailyPulse-${TAG}.apk" > "dist/SHA256SUMS.txt"
+            sha256sum "dist/DailyExamPrep-${TAG}.apk" > "dist/SHA256SUMS.txt"
             {
               echo "files<<EOF"
-              echo "dist/DailyPulse-${TAG}.apk"
+              echo "dist/DailyExamPrep-${TAG}.apk"
               echo "dist/SHA256SUMS.txt"
               echo "EOF"
             } >> "$GITHUB_OUTPUT"
@@ -180,7 +180,7 @@ jobs:
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          name: "DailyPulse ${{ steps.meta.outputs.tag }} (v${{ steps.meta.outputs.version }})"
+          name: "Daily Exam Prep ${{ steps.meta.outputs.tag }} (v${{ steps.meta.outputs.version }})"
           make_latest: "true"
           body: |
             ${{ github.event.inputs.release_notes || 'Automated signed release built and published via GitHub Actions.' }}

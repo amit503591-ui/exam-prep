@@ -122,7 +122,39 @@ class RssNewsFetcher {
             "https://news.google.com/rss/search?q=UPSC+OR+SSC+OR+RPSC+%E0%A4%95%E0%A4%B0%E0%A5%87%E0%A4%82%E0%A4%9F+%E0%A4%85%E0%A4%AB%E0%A5%87%E0%A4%AF%E0%A4%B0%E0%A5%8D%E0%A4%B8&hl=hi&gl=IN&ceid=IN:hi",
             "National",
             "India-HI"
-        )
+        ),
+        // Extra National, State PSC & Legal Feeds (8)
+        FeedSource("Dainik Jagran National", "https://news.google.com/rss/search?q=site:jagran.com+India+news&hl=hi&gl=IN&ceid=IN:hi", "National", "India-HI"),
+        FeedSource("Navbharat Times India", "https://navbharattimes.indiatimes.com/india/rssfeedsection/1564454.cms", "National", "India-HI"),
+        FeedSource("Rajasthan GK & RPSC News", "https://news.google.com/rss/search?q=Rajasthan+RPSC+OR+RSMSSB+OR+Jaipur+cabinet+scheme&hl=en-IN&gl=IN&ceid=IN:en", "National", "India"),
+        FeedSource("UP & Bihar Govt News", "https://news.google.com/rss/search?q=UPPSC+OR+BPSC+OR+Uttar+Pradesh+OR+Bihar+govt+scheme&hl=en-IN&gl=IN&ceid=IN:en", "National", "India"),
+        FeedSource("MP, MH & South State PSC", "https://news.google.com/rss/search?q=MPPSC+OR+MPSC+OR+TNPSC+OR+KPSC+exam+policy&hl=en-IN&gl=IN&ceid=IN:en", "National", "India"),
+        FeedSource("PRS Legislative & Bills", "https://news.google.com/rss/search?q=site:prsindia.org+OR+Lok+Sabha+Bill+passed+India&hl=en-IN&gl=IN&ceid=IN:en", "National", "India"),
+        FeedSource("LiveLaw Supreme Court", "https://www.livelaw.in/google_feeds.xml", "National", "India"),
+        FeedSource("Bar & Bench Legal", "https://www.barandbench.com/feed", "National", "India"),
+        // Extra Economy, Agriculture & Policy (6)
+        FeedSource("Economic Times Markets", "https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms", "Economy", "India"),
+        FeedSource("Down To Earth Environment", "https://www.downtoearth.org.in/rss", "Environment", "India"),
+        FeedSource("Agriculture & Rural India", "https://news.google.com/rss/search?q=MSP+crops+OR+PM+Kisan+OR+ICAR+agriculture+India&hl=en-IN&gl=IN&ceid=IN:en", "Economy", "India"),
+        FeedSource("NITI Aayog & Reports", "https://news.google.com/rss/search?q=NITI+Aayog+index+OR+Economic+Survey+OR+IMF+World+Bank+India&hl=en-IN&gl=IN&ceid=IN:en", "Economy", "India"),
+        FeedSource("Railways & Infra India", "https://news.google.com/rss/search?q=Indian+Railways+Vande+Bharat+OR+NHAI+expressway+India&hl=en-IN&gl=IN&ceid=IN:en", "National", "India"),
+        FeedSource("DPI & Digital India", "https://news.google.com/rss/search?q=UPI+NPCI+OR+ONDC+OR+Digital+India+RBI+CBDC&hl=en-IN&gl=IN&ceid=IN:en", "Economy", "India"),
+        // Extra Science, Space, Defence & Cyber (6)
+        FeedSource("MIT Tech Review", "https://www.technologyreview.com/feed/", "Science & Tech", "Global"),
+        FeedSource("Space.com News", "https://www.space.com/feeds/all", "Science & Tech", "Global"),
+        FeedSource("CERT-In & Cybersecurity", "https://news.google.com/rss/search?q=CERT-In+OR+cybersecurity+OR+5G+6G+India&hl=en-IN&gl=IN&ceid=IN:en", "Science & Tech", "India"),
+        FeedSource("CSIR & Biotech India", "https://news.google.com/rss/search?q=CSIR+OR+DBT+biotech+OR+green+hydrogen+India&hl=en-IN&gl=IN&ceid=IN:en", "Science & Tech", "India"),
+        FeedSource("Indian Army & Air Force", "https://news.google.com/rss/search?q=Indian+Army+Tejas+OR+Agni+OR+BrahMos+HAL+defence&hl=en-IN&gl=IN&ceid=IN:en", "Defence", "India"),
+        FeedSource("Defence Research & Maritime", "https://news.google.com/rss/search?q=INS+Vikrant+OR+submarine+OR+coast+guard+exercise+India&hl=en-IN&gl=IN&ceid=IN:en", "Defence", "India"),
+        // Extra World, Sports, Awards & Hindi Jobs (8)
+        FeedSource("Reuters World via Google", "https://news.google.com/rss/search?q=site:reuters.com+world+economy+summit&hl=en-IN&gl=IN&ceid=IN:en", "International", "Global"),
+        FeedSource("France 24 English", "https://www.france24.com/en/rss", "International", "Global"),
+        FeedSource("UN Climate & COP", "https://news.google.com/rss/search?q=UNFCCC+OR+COP+climate+OR+IPCC+report&hl=en-IN&gl=IN&ceid=IN:en", "Environment", "Global"),
+        FeedSource("The Hindu Sport", "https://www.thehindu.com/sport/feeder/default.rss", "Sports", "India"),
+        FeedSource("Olympics & Athletics India", "https://news.google.com/rss/search?q=Olympic+OR+Asian+Games+OR+Commonwealth+India+athlete&hl=en-IN&gl=IN&ceid=IN:en", "Sports", "India"),
+        FeedSource("Literature & Cinema Awards", "https://news.google.com/rss/search?q=Jnanpith+OR+Sahitya+Akademi+OR+National+Film+Awards+India&hl=en-IN&gl=IN&ceid=IN:en", "Awards", "India"),
+        FeedSource("Hindi Vigyan & Economy", "https://news.google.com/rss/search?q=ISRO+OR+RBI+%E0%A4%AD%E0%A4%BE%E0%A4%B0%E0%A4%A4+%E0%A4%B5%E0%A4%BF%E0%A4%9C%E0%A5%8D%E0%A4%9E%E0%A4%BE%E0%A4%A8+%E0%A4%85%E0%A4%B0%E0%A5%8D%E0%A4%A5%E0%A4%B5%E0%A5%8D%E0%A4%AF%E0%A4%B5%E0%A4%B8%E0%A5%8D%E0%A4%A5%E0%A4%BE&hl=hi&gl=IN&ceid=IN:hi", "Science & Tech", "India-HI"),
+        FeedSource("Hindi Sarkari Naukri Alerts", "https://news.google.com/rss/search?q=%E0%A4%B8%E0%A4%B0%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A5%80+%E0%A4%A8%E0%A5%8C%E0%A4%95%E0%A4%B0%E0%A5%80+%E0%A4%AD%E0%A4%B0%E0%A5%8D%E0%A4%A4%E0%A5%80+2026+2027&hl=hi&gl=IN&ceid=IN:hi", "National", "India-HI")
     )
 
     suspend fun fetchDailyOneLiners(existingTitles: Set<String> = emptySet()): FeedSyncResult = withContext(Dispatchers.IO) {

@@ -1,0 +1,66 @@
+{
+  "entities": {
+    "UserBackup": {
+      "title": "User Backup",
+      "description": "Cloud-synced exam prep progress, preferences summary, streak, and bookmarks metadata for a signed-in user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "Publicly shown learner name (no email or PII)." },
+        "targetExam": { "type": "string", "description": "Target exam name." },
+        "streakDays": { "type": "integer", "description": "Current daily study streak." },
+        "totalBookmarks": { "type": "integer", "description": "Count of bookmarked items." },
+        "customCardsCount": { "type": "integer", "description": "Count of custom cards." },
+        "averageAccuracy": { "type": "integer", "description": "Average mock accuracy percentage (0-100)." },
+        "testsCompleted": { "type": "integer", "description": "Total completed mock tests." },
+        "bookmarkIds": { "type": "array", "description": "Bounded list (max 200) of bookmarked item IDs for restore." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "targetExam", "streakDays", "totalBookmarks", "customCardsCount", "averageAccuracy", "testsCompleted", "createdAt", "updatedAt"]
+    },
+    "SyncedCustomCard": {
+      "title": "Synced Custom Card",
+      "description": "Individual user-authored custom flashcard or MCQ synced inside the user's private subcollection.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "cardType": { "type": "string", "description": "FLASHCARD or MCQ." },
+        "deck": { "type": "string", "description": "Deck label." },
+        "frontOrQuestion": { "type": "string", "description": "Card front or question text." },
+        "backOrExplanation": { "type": "string", "description": "Card back or explanation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "cardType", "deck", "frontOrQuestion", "backOrExplanation", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "Leaderboard Entry",
+      "description": "Non-PII weekly mock accuracy leaderboard row written only by its authenticated owner.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "Learner display name (no email)." },
+        "targetExam": { "type": "string", "description": "Target exam label." },
+        "accuracyPercent": { "type": "integer", "description": "Bounded accuracy 0-100." },
+        "streakDays": { "type": "integer", "description": "Current streak days." },
+        "testsCompleted": { "type": "integer", "description": "Number of completed tests." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "targetExam", "accuracyPercent", "streakDays", "testsCompleted", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserBackup" },
+      "description": "Private owner-only cloud backup document."
+    },
+    "/users/{userId}/custom_cards/{cardId}": {
+      "schema": { "$ref": "#/entities/SyncedCustomCard" },
+      "description": "Private owner-only synced custom flashcards and MCQs."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Signed-in readable, owner-writable weekly accuracy leaderboard with zero PII."
+    }
+  }
+}

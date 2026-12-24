@@ -40,16 +40,18 @@ class FactOfTheDayWidgetProvider : AppWidgetProvider() {
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
 
+                val quotes = db.studyLibraryDao().getAllQuotes()
+                val quote = if (quotes.isNotEmpty()) quotes[daySeed % quotes.size] else null
                 appWidgetIds.forEach { widgetId ->
                     val views = RemoteViews(context.packageName, R.layout.widget_fact_of_day).apply {
-                        setTextViewText(R.id.fact_widget_section, fact?.section ?: "Static GA")
+                        setTextViewText(R.id.fact_widget_section, fact?.section ?: "Daily Exam Prep")
                         setTextViewText(
                             R.id.fact_widget_title,
-                            fact?.title ?: "DailyPulse Fact of the Day"
+                            fact?.title ?: quote?.subject ?: "Daily Exam Prep Fact"
                         )
                         setTextViewText(
                             R.id.fact_widget_body,
-                            fact?.keyFact ?: "Tap to launch your quick Daily Quiz offline."
+                            fact?.keyFact ?: quote?.bodyEn ?: "Tap to launch your quick Daily Quiz offline."
                         )
                         setOnClickPendingIntent(R.id.fact_widget_root, pendingIntent)
                     }

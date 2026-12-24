@@ -259,7 +259,8 @@ fun OmrReaderScreen(
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(
                                     onClick = {
-                                        val rotated = OmrSheetAnalyzer.rotateBitmap(bitmap!!, 90f)
+                                        val current = bitmap ?: return@OutlinedButton
+                                        val rotated = OmrSheetAnalyzer.rotateBitmap(current, 90f)
                                         bitmap = rotated
                                         runScan(rotated)
                                     },

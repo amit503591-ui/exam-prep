@@ -47,12 +47,17 @@ import androidx.compose.material.icons.rounded.WorkOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -74,6 +79,8 @@ import androidx.compose.ui.unit.dp
 import com.example.data.local.ExamGuideBlueprints
 import com.example.data.local.JobVacancyEntity
 import com.example.ui.theme.LocalAccents
+import com.example.util.EducationJobMatcher
+import com.example.util.EducationOption
 import com.example.util.LocalAppStrings
 import com.example.util.translateLabel
 
@@ -99,20 +106,28 @@ fun JobVacanciesScreen(
     var query by remember { mutableStateOf("") }
     var selectedStatus by remember { mutableStateOf("All") }
     var selectedCategory by remember { mutableStateOf("All") }
+    var selectedEducation by remember { mutableStateOf(EducationOption.ALL) }
+    var strictEduMatch by remember { mutableStateOf(false) }
+    var eduDropdownExpanded by remember { mutableStateOf(false) }
     var savedOnly by remember { mutableStateOf(false) }
 
-    val filtered = remember(vacancies, query, selectedStatus, selectedCategory, savedOnly) {
+    val filtered = remember(vacancies, query, selectedStatus, selectedCategory, selectedEducation, strictEduMatch, savedOnly) {
         val q = query.trim()
         vacancies.filter { item ->
             val matchStatus = selectedStatus == "All" || item.status == selectedStatus
             val matchCat = selectedCategory == "All" || item.category == selectedCategory
+            val matchEdu = if (strictEduMatch) {
+                EducationJobMatcher.matchesStrictly(item, selectedEducation)
+            } else {
+                EducationJobMatcher.matches(item, selectedEducation)
+            }
             val matchSaved = !savedOnly || item.isBookmarked
             val matchQuery = q.isEmpty() ||
                 item.title.contains(q, ignoreCase = true) ||
                 item.organization.contains(q, ignoreCase = true) ||
                 item.qualification.contains(q, ignoreCase = true) ||
                 item.category.contains(q, ignoreCase = true)
-            matchStatus && matchCat && matchSaved && matchQuery
+            matchStatus && matchCat && matchEdu && matchSaved && matchQuery
         }
     }
 
@@ -216,6 +231,144 @@ fun JobVacanciesScreen(
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp)
                     )
+
+                    // Find Job by Education Qualification selector
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.School,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = if (strings.isHindi) "शिक्षा के अनुसार नौकरी खोजें" else "Find Job by Education",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                Text(
+                                    text = "${filtered.size} ${if (strings.isHindi) "मिलीं" else "found"}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+
+                            ExposedDropdownMenuBox(
+                                expanded = eduDropdownExpanded,
+                                onExpandedChange = { eduDropdownExpanded = !eduDropdownExpanded },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                OutlinedTextField(
+                                    value = selectedEducation.label(strings.isHindi),
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    singleLine = true,
+                                    label = {
+                                        Text(if (strings.isHindi) "अपनी योग्यता चुनें" else "Select Your Qualification")
+                                    },
+                                    trailingIcon = {
+                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = eduDropdownExpanded)
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                        .fillMaxWidth()
+                                        .testTag("jobs_education_dropdown")
+                                )
+                                DropdownMenu(
+                                    expanded = eduDropdownExpanded,
+                                    onDismissRequest = { eduDropdownExpanded = false }
+                                ) {
+                                    EducationOption.entries.forEach { option ->
+                                        val count = EducationJobMatcher.countFor(vacancies, option, strictEduMatch)
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text("${option.label(strings.isHindi)} ($count)")
+                                            },
+                                            onClick = {
+                                                selectedEducation = option
+                                                eduDropdownExpanded = false
+                                            },
+                                            modifier = Modifier.testTag("jobs_edu_opt_${option.name.lowercase()}")
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (selectedEducation != EducationOption.ALL) {
+                                Row(
+                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    FilterChip(
+                                        selected = !strictEduMatch,
+                                        onClick = { strictEduMatch = false },
+                                        label = {
+                                            Text(if (strings.isHindi) "सभी योग्य पद" else "All eligible jobs")
+                                        },
+                                        modifier = Modifier.testTag("jobs_edu_mode_eligible")
+                                    )
+                                    FilterChip(
+                                        selected = strictEduMatch,
+                                        onClick = { strictEduMatch = true },
+                                        label = {
+                                            Text(if (strings.isHindi) "केवल यही स्तर" else "Exact level only")
+                                        },
+                                        modifier = Modifier.testTag("jobs_edu_mode_strict")
+                                    )
+                                    FilterChip(
+                                        selected = false,
+                                        onClick = { selectedEducation = EducationOption.ALL },
+                                        label = {
+                                            Text(if (strings.isHindi) "रीसेट" else "Clear")
+                                        },
+                                        leadingIcon = {
+                                            Icon(Icons.Rounded.Clear, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        }
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                EducationOption.entries.filter { it != EducationOption.ALL }.forEach { option ->
+                                    FilterChip(
+                                        selected = selectedEducation == option,
+                                        onClick = {
+                                            selectedEducation = if (selectedEducation == option) EducationOption.ALL else option
+                                        },
+                                        label = { Text(option.label(strings.isHindi)) },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                                        ),
+                                        modifier = Modifier.testTag("jobs_edu_chip_${option.name.lowercase()}")
+                                    )
+                                }
+                            }
+                        }
+                    }
 
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),

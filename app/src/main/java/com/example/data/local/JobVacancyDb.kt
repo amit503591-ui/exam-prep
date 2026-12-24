@@ -45,4 +45,10 @@ interface JobVacancyDao {
 
     @Query("UPDATE job_vacancies SET isBookmarked = :bookmarked WHERE id = :id")
     suspend fun setBookmarked(id: String, bookmarked: Boolean)
+
+    @Query("SELECT id, organization AS label, title AS body, isBookmarked FROM job_vacancies ORDER BY id ASC")
+    suspend fun getAllFingerprints(): List<SimpleFingerprintRow>
+
+    @Query("DELETE FROM job_vacancies WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<String>)
 }

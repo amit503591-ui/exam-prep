@@ -31,7 +31,14 @@ data class AccentPalette(
     val goldSoft: Color,
     val cardBorder: Color,
     val heroTint: Color
-)
+) {
+    val emerald: Color get() = teal
+    val emeraldSoft: Color get() = tealSoft
+    val rose: Color get() = saffron
+    val roseSoft: Color get() = saffronSoft
+    val success: Color get() = teal
+    val warning: Color get() = gold
+}
 
 private val LightAccents = AccentPalette(
     saffron = Terracotta,

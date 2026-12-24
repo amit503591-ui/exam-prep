@@ -131,8 +131,7 @@ interface StudyLibraryDao {
 
     @Query(
         """
-        SELECT id, boardOrUniv, titleEn, bodyEn, isBookmarked FROM study_library_items
-        WHERE hubType = 'VAULT'
+        SELECT id, hubType, boardOrUniv, titleEn, bodyEn, isBookmarked FROM study_library_items
         ORDER BY id ASC
         LIMIT :limit OFFSET :offset
         """
@@ -145,6 +144,7 @@ interface StudyLibraryDao {
 
 data class VaultFingerprintRow(
     val id: String,
+    val hubType: String,
     val boardOrUniv: String,
     val titleEn: String,
     val bodyEn: String,

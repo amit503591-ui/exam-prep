@@ -81,61 +81,67 @@ fun AdsterraBanner(
     }
 
     val webView = remember {
-        WebView(context).apply {
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            setBackgroundColor(Color.TRANSPARENT)
-            isVerticalScrollBarEnabled = false
-            isHorizontalScrollBarEnabled = false
+        runCatching {
+            WebView(context).apply {
+                layoutParams = ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+                setBackgroundColor(Color.TRANSPARENT)
+                isVerticalScrollBarEnabled = false
+                isHorizontalScrollBarEnabled = false
 
-            settings.apply {
-                javaScriptEnabled = true
-                domStorageEnabled = false
-                databaseEnabled = false
-                allowFileAccess = false
-                allowContentAccess = false
-                javaScriptCanOpenWindowsAutomatically = false
-                setSupportMultipleWindows(false)
-                setSupportZoom(false)
-                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                cacheMode = WebSettings.LOAD_DEFAULT
-            }
-
-            webViewClient = object : WebViewClient() {
-                override fun shouldOverrideUrlLoading(
-                    view: WebView?,
-                    request: WebResourceRequest?
-                ): Boolean {
-                    val uri = request?.url ?: return true
-                    val scheme = uri.scheme?.lowercase().orEmpty()
-                    val host = uri.host?.lowercase().orEmpty()
-                    if (host == "dailypulse.local" || uri.toString() == "about:blank") {
-                        return false
-                    }
-                    // Open only user-initiated HTTPS links in the external browser
-                    if (scheme == "https" && request.hasGesture()) {
-                        runCatching {
-                            val intent = Intent(Intent.ACTION_VIEW, uri).apply {
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            }
-                            context.startActivity(intent)
-                        }
-                    }
-                    return true
+                settings.apply {
+                    javaScriptEnabled = true
+                    domStorageEnabled = false
+                    databaseEnabled = false
+                    allowFileAccess = false
+                    allowContentAccess = false
+                    javaScriptCanOpenWindowsAutomatically = false
+                    setSupportMultipleWindows(false)
+                    setSupportZoom(false)
+                    mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                    cacheMode = WebSettings.LOAD_DEFAULT
                 }
-            }
 
-            loadDataWithBaseURL("https://dailypulse.local/", adHtml, "text/html", "utf-8", null)
-        }
+                webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(
+                        view: WebView?,
+                        request: WebResourceRequest?
+                    ): Boolean {
+                        val uri = request?.url ?: return true
+                        val scheme = uri.scheme?.lowercase().orEmpty()
+                        val host = uri.host?.lowercase().orEmpty()
+                        if (host == "dailypulse.local" || uri.toString() == "about:blank") {
+                            return false
+                        }
+                        // Open only user-initiated HTTPS links in the external browser
+                        if (scheme == "https" && request.hasGesture()) {
+                            runCatching {
+                                val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                context.startActivity(intent)
+                            }
+                        }
+                        return true
+                    }
+                }
+
+                loadDataWithBaseURL("https://dailypulse.local/", adHtml, "text/html", "utf-8", null)
+            }
+        }.getOrNull()
     }
+
+    if (webView == null) return
 
     DisposableEffect(webView) {
         onDispose {
-            webView.stopLoading()
-            webView.loadUrl("about:blank")
-            webView.destroy()
+            runCatching {
+                webView.stopLoading()
+                webView.loadUrl("about:blank")
+                webView.destroy()
+            }
         }
     }
 

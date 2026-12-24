@@ -1,0 +1,123 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserBackup(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+        data.targetExam is string && data.targetExam.size() >= 1 && data.targetExam.size() <= 80 &&
+        data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 36500 &&
+        data.totalBookmarks is int && data.totalBookmarks >= 0 && data.totalBookmarks <= 200000 &&
+        data.customCardsCount is int && data.customCardsCount >= 0 && data.customCardsCount <= 50000 &&
+        data.averageAccuracy is int && data.averageAccuracy >= 0 && data.averageAccuracy <= 100 &&
+        data.testsCompleted is int && data.testsCompleted >= 0 && data.testsCompleted <= 100000 &&
+        (!('bookmarkIds' in data) || (data.bookmarkIds is list && data.bookmarkIds.size() <= 200 && (data.bookmarkIds.size() == 0 || data.bookmarkIds[0] is string))) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCustomCard(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.cardType is string && (data.cardType == 'FLASHCARD' || data.cardType == 'MCQ') &&
+        data.deck is string && data.deck.size() >= 1 && data.deck.size() <= 60 &&
+        data.frontOrQuestion is string && data.frontOrQuestion.size() >= 1 && data.frontOrQuestion.size() <= 1000 &&
+        data.backOrExplanation is string && data.backOrExplanation.size() >= 1 && data.backOrExplanation.size() <= 2000 &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLeaderboardEntry(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+        data.targetExam is string && data.targetExam.size() >= 1 && data.targetExam.size() <= 80 &&
+        data.accuracyPercent is int && data.accuracyPercent >= 0 && data.accuracyPercent <= 100 &&
+        data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 36500 &&
+        data.testsCompleted is int && data.testsCompleted >= 0 && data.testsCompleted <= 100000 &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Owner-only private cloud backup document
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'targetExam', 'streakDays', 'totalBookmarks', 'customCardsCount', 'averageAccuracy', 'testsCompleted', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'targetExam', 'streakDays', 'totalBookmarks', 'customCardsCount', 'averageAccuracy', 'testsCompleted', 'bookmarkIds', 'createdAt', 'updatedAt']) &&
+        isValidUserBackup(incoming(), userId);
+
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserBackup(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'targetExam', 'streakDays', 'totalBookmarks', 'customCardsCount', 'averageAccuracy', 'testsCompleted', 'bookmarkIds', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      match /custom_cards/{cardId} {
+        allow get: if isValidId(userId) && isValidId(cardId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(cardId) &&
+          isOwner(userId) &&
+          incoming().keys().hasAll(['userId', 'cardType', 'deck', 'frontOrQuestion', 'backOrExplanation', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'cardType', 'deck', 'frontOrQuestion', 'backOrExplanation', 'updatedAt']) &&
+          isValidCustomCard(incoming(), userId);
+
+        allow update: if isValidId(userId) && isValidId(cardId) &&
+          isOwner(userId) &&
+          isValidCustomCard(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['cardType', 'deck', 'frontOrQuestion', 'backOrExplanation', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(cardId) && isOwner(userId);
+      }
+    }
+
+    // Weekly accuracy leaderboard: non-PII fields only, signed-in read, owner-only write
+    match /leaderboard/{userId} {
+      allow get: if isValidId(userId) && isSignedIn();
+      allow list: if isSignedIn();
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'targetExam', 'accuracyPercent', 'streakDays', 'testsCompleted', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'targetExam', 'accuracyPercent', 'streakDays', 'testsCompleted', 'updatedAt']) &&
+        isValidLeaderboardEntry(incoming(), userId);
+
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidLeaderboardEntry(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'targetExam', 'accuracyPercent', 'streakDays', 'testsCompleted', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+  }
+}

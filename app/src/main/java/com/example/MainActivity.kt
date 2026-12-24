@@ -83,6 +83,16 @@ import com.example.ui.screens.ExpectedQuestionsScreen
 import com.example.ui.screens.ReadingModeScreen
 import com.example.ui.screens.ShortTricksScreen
 import com.example.ui.screens.StudyHubScreen
+import com.example.cloud.configureAppCheck
+import com.example.ui.screens.AiTutorScreen
+import com.example.ui.screens.CutoffTrackerScreen
+import com.example.ui.screens.DeadlineCalendarScreen
+import com.example.ui.screens.EligibilityMatcherScreen
+import com.example.ui.screens.FactsQuizScreen
+import com.example.ui.screens.FitnessTrackerScreen
+import com.example.ui.screens.LiveTopicBankScreen
+import com.example.ui.screens.SalaryCalculatorScreen
+import com.example.ui.screens.TypingTestScreen
 import com.example.ui.screens.VaultBrowserScreen
 import com.example.ui.state.AffairPeriod
 import com.example.ui.state.AppTab
@@ -99,6 +109,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Must run before setContent, ViewModels, or any Firebase call
+        configureAppCheck(this, intent)
         enableEdgeToEdge()
         handleIntentTab(intent)
 
@@ -181,7 +193,16 @@ private fun DailyPulseRoot(
         !state.showVaultBrowser &&
         !state.showExpectedQuestions &&
         !state.showShortTricks &&
-        !state.showReadingMode
+        !state.showReadingMode &&
+        !state.showEligibilityMatcher &&
+        !state.showSalaryCalculator &&
+        !state.showDeadlineCalendar &&
+        !state.showTypingTest &&
+        !state.showFactsQuiz &&
+        !state.showCutoffTracker &&
+        !state.showFitnessTracker &&
+        !state.showAiTutor &&
+        !state.showLiveTopicBank
 
     if (showChrome && state.selectedTab != AppTab.HOME) {
         BackHandler { viewModel.selectTab(AppTab.HOME) }
@@ -424,6 +445,67 @@ private fun DailyPulseRoot(
                                 modifier = contentModifier
                             )
                         }
+                        state.showEligibilityMatcher -> {
+                            EligibilityMatcherScreen(
+                                vacancies = state.jobVacancies,
+                                onOpenJobs = { viewModel.setShowJobVacancies(true) },
+                                onBack = { viewModel.setShowEligibilityMatcher(false) },
+                                modifier = contentModifier
+                            )
+                        }
+                        state.showSalaryCalculator -> {
+                            SalaryCalculatorScreen(
+                                onBack = { viewModel.setShowSalaryCalculator(false) },
+                                modifier = contentModifier
+                            )
+                        }
+                        state.showDeadlineCalendar -> {
+                            DeadlineCalendarScreen(
+                                vacancies = state.jobVacancies,
+                                onBack = { viewModel.setShowDeadlineCalendar(false) },
+                                modifier = contentModifier
+                            )
+                        }
+                        state.showTypingTest -> {
+                            TypingTestScreen(
+                                onBack = { viewModel.setShowTypingTest(false) },
+                                modifier = contentModifier
+                            )
+                        }
+                        state.showFactsQuiz -> {
+                            FactsQuizScreen(
+                                staticGk = state.staticGk,
+                                onBack = { viewModel.setShowFactsQuiz(false) },
+                                modifier = contentModifier
+                            )
+                        }
+                        state.showCutoffTracker -> {
+                            CutoffTrackerScreen(
+                                averageMockAccuracy = state.averageAccuracy,
+                                onBack = { viewModel.setShowCutoffTracker(false) },
+                                modifier = contentModifier
+                            )
+                        }
+                        state.showFitnessTracker -> {
+                            FitnessTrackerScreen(
+                                onBack = { viewModel.setShowFitnessTracker(false) },
+                                modifier = contentModifier
+                            )
+                        }
+                        state.showAiTutor -> {
+                            AiTutorScreen(
+                                onBack = { viewModel.setShowAiTutor(false) },
+                                modifier = contentModifier
+                            )
+                        }
+                        state.showLiveTopicBank -> {
+                            LiveTopicBankScreen(
+                                contentLangMode = ContentLangMode.fromCode(state.preferences.contentLangMode),
+                                onOpenReadingMode = viewModel::openReadingMode,
+                                onBack = { viewModel.setShowLiveTopicBank(false) },
+                                modifier = contentModifier
+                            )
+                        }
                         state.showFlashcards -> {
                             FlashcardsScreen(
                                 state = state,
@@ -519,6 +601,16 @@ private fun DailyPulseRoot(
                                 onSelectExam = viewModel::selectExam,
                                 onSync = viewModel::syncDailyAffairs,
                                 onCheckForUpdates = { viewModel.checkForAppUpdate(state.preferences.updateRepoSlug, isAutoCheck = false) },
+                                onOpenEligibilityMatcher = { viewModel.setShowEligibilityMatcher(true) },
+                                onOpenSalaryCalculator = { viewModel.setShowSalaryCalculator(true) },
+                                onOpenDeadlineCalendar = { viewModel.setShowDeadlineCalendar(true) },
+                                onOpenTypingTest = { viewModel.setShowTypingTest(true) },
+                                onOpenFactsQuiz = { viewModel.setShowFactsQuiz(true) },
+                                onOpenCutoffTracker = { viewModel.setShowCutoffTracker(true) },
+                                onOpenFitnessTracker = { viewModel.setShowFitnessTracker(true) },
+                                onOpenAiTutor = { viewModel.setShowAiTutor(true) },
+                                onOpenLiveTopicBank = { viewModel.setShowLiveTopicBank(true) },
+                                onRunDuplicateAudit = viewModel::runVaultDuplicateAudit,
                                 onToggleAffairBookmark = { viewModel.toggleAffairBookmark(it.id, it.isBookmarked) },
                                 onToggleAffairRead = { viewModel.toggleAffairRead(it.id, it.isRead) },
                                 modifier = contentModifier

@@ -266,7 +266,7 @@ data class AppStrings(
 
 private val EnglishStrings = AppStrings(
     isHindi = false,
-    appTitle = "DailyPulse",
+    appTitle = "Daily Exam Prep",
     dailyBriefing = "DAILY BRIEFING",
     readToday = "Read Today",
     syncLabel = "Sync",
@@ -517,7 +517,7 @@ private val EnglishStrings = AppStrings(
 
 private val HindiStrings = AppStrings(
     isHindi = true,
-    appTitle = "DailyPulse · हिंदी",
+    appTitle = "डेली एग्जाम प्रेप",
     dailyBriefing = "दैनिक समसामयिकी",
     readToday = "आज पढ़ें",
     syncLabel = "सिंक",

@@ -38,12 +38,16 @@ class DailyPulseWidgetProvider : AppWidgetProvider() {
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
 
+                val prefs = com.example.data.local.PreferencesManager(context)
+                val userPrefs = prefs.preferencesFlow.firstOrNull()
+                val streak = userPrefs?.streakDays ?: 0
+                val targetName = userPrefs?.targetExamName ?: "Exam"
                 appWidgetIds.forEach { widgetId ->
                     val views = RemoteViews(context.packageName, R.layout.widget_daily_pulse).apply {
-                        setTextViewText(R.id.widget_date, affair?.dateIso ?: "Offline")
+                        setTextViewText(R.id.widget_date, "${affair?.dateIso ?: "Offline"} · 🔥$streak · $targetName")
                         setTextViewText(
                             R.id.widget_one_liner,
-                            affair?.oneLiner ?: "Open DailyPulse to load today's exam digest."
+                            affair?.oneLiner ?: "Open Daily Exam Prep to load today's exam digest."
                         )
                         setTextViewText(
                             R.id.widget_formula,

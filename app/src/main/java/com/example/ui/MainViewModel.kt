@@ -286,7 +286,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         showVaultBrowser = false,
         showExpectedQuestions = false,
         showShortTricks = false,
-        showReadingMode = false
+        showReadingMode = false,
+        showEligibilityMatcher = false,
+        showSalaryCalculator = false,
+        showDeadlineCalendar = false,
+        showTypingTest = false,
+        showFactsQuiz = false,
+        showCutoffTracker = false,
+        showFitnessTracker = false,
+        showAiTutor = false,
+        showLiveTopicBank = false
     )
 
     fun selectTab(tab: AppTab) {
@@ -404,6 +413,42 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setShowCustomMockBuilder(show: Boolean) {
         _uiState.update { it.copy(showCustomMockBuilder = show) }
+    }
+
+    fun setShowEligibilityMatcher(show: Boolean) {
+        _uiState.update { it.clearOverlays().copy(showEligibilityMatcher = show) }
+    }
+
+    fun setShowSalaryCalculator(show: Boolean) {
+        _uiState.update { it.clearOverlays().copy(showSalaryCalculator = show) }
+    }
+
+    fun setShowDeadlineCalendar(show: Boolean) {
+        _uiState.update { it.clearOverlays().copy(showDeadlineCalendar = show) }
+    }
+
+    fun setShowTypingTest(show: Boolean) {
+        _uiState.update { it.clearOverlays().copy(showTypingTest = show) }
+    }
+
+    fun setShowFactsQuiz(show: Boolean) {
+        _uiState.update { it.clearOverlays().copy(showFactsQuiz = show) }
+    }
+
+    fun setShowCutoffTracker(show: Boolean) {
+        _uiState.update { it.clearOverlays().copy(showCutoffTracker = show) }
+    }
+
+    fun setShowFitnessTracker(show: Boolean) {
+        _uiState.update { it.clearOverlays().copy(showFitnessTracker = show) }
+    }
+
+    fun setShowAiTutor(show: Boolean) {
+        _uiState.update { it.clearOverlays().copy(showAiTutor = show) }
+    }
+
+    fun setShowLiveTopicBank(show: Boolean) {
+        _uiState.update { it.clearOverlays().copy(showLiveTopicBank = show) }
     }
 
     // --- Filters ---
