@@ -25,7 +25,9 @@ import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Calculate
+import androidx.compose.material.icons.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Computer
@@ -126,6 +128,8 @@ fun DashboardScreen(
     onOpenCourseSyllabus: () -> Unit,
     onOpenQuotesAlmanac: () -> Unit,
     onOpenVaultBrowser: () -> Unit,
+    onOpenExpectedQuestions: () -> Unit,
+    onOpenShortTricks: () -> Unit,
     onStartAudioBrief: () -> Unit,
     onToggleLanguage: () -> Unit,
     onToggleTheme: () -> Unit,
@@ -600,6 +604,99 @@ fun DashboardScreen(
                         tint = accents.saffronInk,
                         modifier = Modifier.size(18.dp)
                     )
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            // High-Impact Predictor & Short Tricks Row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                EditorialCard(
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("open_expected_questions_card"),
+                    onClick = onOpenExpectedQuestions
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(accents.tealSoft),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CompareArrows,
+                                contentDescription = strings.expectedQuestionsTitle,
+                                tint = accents.tealInk,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (strings.isHindi) "संभावित प्रश्न" else "Expected Qs",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = if (strings.isHindi) "ऑटो-कम्पेयर" else "Auto-Compare",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = accents.tealInk,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+                EditorialCard(
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("open_short_tricks_card"),
+                    onClick = onOpenShortTricks
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(accents.goldSoft),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Bolt,
+                                contentDescription = strings.shortTricksTitle,
+                                tint = accents.gold,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (strings.isHindi) "शॉर्ट ट्रिक्स" else "Short Tricks",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = if (state.libraryCounts.trickCount > 0) "${state.libraryCounts.trickCount} · 20 Topics" else "20 Topics",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = accents.gold,
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
             }
             Spacer(modifier = Modifier.height(10.dp))

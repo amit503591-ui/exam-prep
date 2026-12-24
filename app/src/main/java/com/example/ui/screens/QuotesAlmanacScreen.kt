@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -59,7 +60,11 @@ import com.example.ui.components.EditorialCard
 import com.example.ui.components.FilterChipRow
 import com.example.ui.components.TagPill
 import com.example.ui.theme.LocalAccents
+import com.example.util.BilingualContentHelper
+import com.example.util.ContentLangMode
+import com.example.util.ContentLangModeBar
 import com.example.util.LocalAppStrings
+import com.example.util.ReadingItem
 import com.example.util.translateLabel
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -71,6 +76,9 @@ private val monthsShort = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul"
 
 @Composable
 fun QuotesAlmanacScreen(
+    contentLangMode: ContentLangMode = ContentLangMode.BOTH,
+    onChangeContentLangMode: (ContentLangMode) -> Unit = {},
+    onOpenReadingMode: (List<ReadingItem>, Int) -> Unit = { _, _ -> },
     onLoadQuotes: suspend () -> List<StudyLibraryEntity>,
     onLoadAlmanac: suspend (monthShort: String) -> List<StudyLibraryEntity>,
     onToggleBookmark: (StudyLibraryEntity) -> Unit,
@@ -127,6 +135,23 @@ fun QuotesAlmanacScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            val currentList = if (selectedTab == 0) filteredQuotes else filteredAlmanac
+            if (currentList.isNotEmpty()) {
+                IconButton(
+                    onClick = { onOpenReadingMode(currentList.map(BilingualContentHelper::fromLibrary), 0) },
+                    modifier = Modifier.testTag("quotes_read_mode_btn")
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.MenuBook, contentDescription = strings.readingModeTitle, tint = accents.saffron)
+                }
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(strings.contentLangTitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            ContentLangModeBar(selected = contentLangMode, onSelect = onChangeContentLangMode)
         }
 
         PrimaryTabRow(selectedTabIndex = selectedTab) {
@@ -201,7 +226,10 @@ fun QuotesAlmanacScreen(
                 }
 
                 items(filteredQuotes, key = { it.id }) { q ->
-                    EditorialCard {
+                    val idx = filteredQuotes.indexOf(q).coerceAtLeast(0)
+                    EditorialCard(
+                        onClick = { onOpenReadingMode(filteredQuotes.map(BilingualContentHelper::fromLibrary), idx) }
+                    ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                                 TagPill(strings.translateLabel(q.boardOrUniv), accents.saffronSoft, accents.saffronInk)
@@ -228,8 +256,12 @@ fun QuotesAlmanacScreen(
                                     Icon(Icons.Rounded.Share, contentDescription = strings.share)
                                 }
                             }
-                            Text(q.bodyHi, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurface)
-                            Text(q.bodyEn, style = MaterialTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (contentLangMode == ContentLangMode.HI || contentLangMode == ContentLangMode.BOTH) {
+                                Text(q.bodyHi, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurface)
+                            }
+                            if (contentLangMode == ContentLangMode.EN || contentLangMode == ContentLangMode.BOTH) {
+                                Text(q.bodyEn, style = MaterialTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                             Text("— ${q.titleHi} · ${q.titleEn}", style = MaterialTheme.typography.labelMedium, color = accents.tealInk)
                         }
                     }
@@ -253,8 +285,7 @@ fun QuotesAlmanacScreen(
                     }
                 } else {
                     items(filteredAlmanac, key = { it.id }) { e ->
-                        val title = if (strings.isHindi) e.titleHi else e.titleEn
-                        val desc = if (strings.isHindi) e.bodyHi else e.bodyEn
+                        val idx = filteredAlmanac.indexOf(e).coerceAtLeast(0)
                         val badgeColor = when (e.boardOrUniv) {
                             "National Day" -> accents.saffronSoft to accents.saffronInk
                             "International Day" -> accents.tealSoft to accents.tealInk
@@ -262,7 +293,9 @@ fun QuotesAlmanacScreen(
                             "Invention" -> accents.goldSoft to MaterialTheme.colorScheme.onSurface
                             else -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
                         }
-                        EditorialCard {
+                        EditorialCard(
+                            onClick = { onOpenReadingMode(filteredAlmanac.map(BilingualContentHelper::fromLibrary), idx) }
+                        ) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                                     TagPill(strings.translateLabel(e.boardOrUniv), badgeColor.first, badgeColor.second)
@@ -284,8 +317,14 @@ fun QuotesAlmanacScreen(
                                         )
                                     }
                                 }
-                                Text(title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
-                                Text(desc, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (contentLangMode == ContentLangMode.EN || contentLangMode == ContentLangMode.BOTH) {
+                                    Text(e.titleEn, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
+                                    Text(e.bodyEn, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                if (contentLangMode == ContentLangMode.HI || contentLangMode == ContentLangMode.BOTH) {
+                                    Text(e.titleHi, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = accents.saffronInk)
+                                    Text(e.bodyHi, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
                         }
                     }

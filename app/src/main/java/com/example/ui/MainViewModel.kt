@@ -34,8 +34,10 @@ import com.example.ui.state.AppUpdateUiState
 import com.example.util.AppUpdateManager
 import com.example.util.AudioQuizManager
 import com.example.util.BriefTtsManager
+import com.example.util.ContentLangMode
 import com.example.util.LocalBackupManager
 import com.example.util.PdfDigestExporter
+import com.example.util.ReadingItem
 import com.example.util.ScorecardSharer
 import com.example.util.SolvedPaperPdfExporter
 import com.example.util.UpdateCheckResult
@@ -82,6 +84,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     dailyQuote = pickedQuote,
                     todayAlmanacItems = todayAlm
                 )
+            }
+            // Stream-seed the 51,500+ additional unique bilingual records in background chunks
+            if (counts.vaultCount < 58000) {
+                _uiState.update { it.copy(isBuildingFiftyK = true, fiftyKInserted = 0) }
+                val updatedCounts = repository.seedFiftyKVaultIfNeeded { inserted, target ->
+                    _uiState.update {
+                        it.copy(
+                            isBuildingFiftyK = true,
+                            fiftyKInserted = inserted,
+                            fiftyKTarget = target.coerceAtLeast(inserted)
+                        )
+                    }
+                }
+                _uiState.update {
+                    it.copy(
+                        libraryCounts = updatedCounts,
+                        isBuildingFiftyK = false,
+                        fiftyKInserted = updatedCounts.vaultCount,
+                        fiftyKTarget = updatedCounts.vaultCount
+                    )
+                }
             }
         }
         viewModelScope.launch {
@@ -241,7 +264,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         showSchoolBooks = false,
         showCourseSyllabus = false,
         showQuotesAlmanac = false,
-        showVaultBrowser = false
+        showVaultBrowser = false,
+        showExpectedQuestions = false,
+        showShortTricks = false,
+        showReadingMode = false
     )
 
     fun selectTab(tab: AppTab) {
@@ -341,6 +367,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setShowVaultBrowser(show: Boolean) {
         _uiState.update { it.clearOverlays().copy(showVaultBrowser = show) }
+    }
+
+    fun setShowExpectedQuestions(show: Boolean) {
+        _uiState.update { it.clearOverlays().copy(showExpectedQuestions = show) }
+        if (show) analyzeExpectedQuestions(_uiState.value.expectedExamFilter)
+    }
+
+    fun setShowShortTricks(show: Boolean, initialCategory: String = "All") {
+        _uiState.update {
+            it.clearOverlays().copy(
+                showShortTricks = show,
+                shortTricksInitialCategory = initialCategory
+            )
+        }
     }
 
     fun setShowCustomMockBuilder(show: Boolean) {
@@ -923,6 +963,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setFontScale(scale: String) { viewModelScope.launch { prefsManager.setFontScale(scale) } }
     fun setReadingComfort(comfort: String) { viewModelScope.launch { prefsManager.setReadingComfort(comfort) } }
     fun setDailyGoal(goal: Int) { viewModelScope.launch { prefsManager.setDailyGoal(goal) } }
+    fun setAdsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            prefsManager.setAdsEnabled(enabled)
+            val isHi = _uiState.value.preferences.languageCode == "hi"
+            _uiState.update {
+                it.copy(
+                    statusBannerMessage = if (enabled) {
+                        if (isHi) "बैनर विज्ञापन चालू किए गए" else "Banner ads enabled"
+                    } else {
+                        if (isHi) "विज्ञापन बंद — अब विज्ञापन-मुक्त मोड" else "Ads disabled — distraction-free mode active"
+                    }
+                )
+            }
+        }
+    }
     fun setTargetExam(name: String, dateIso: String) {
         viewModelScope.launch {
             prefsManager.setTargetExam(name, dateIso)
@@ -1211,11 +1266,123 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         category: String, query: String, savedOnly: Boolean, limit: Int
     ): List<StudyLibraryEntity> = repository.queryLibrary("VAULT", category, "All", "All", query, savedOnly, limit)
 
+    suspend fun queryShortTricks(
+        category: String, query: String, savedOnly: Boolean, limit: Int
+    ): List<StudyLibraryEntity> = repository.queryLibrary("TRICK", category, "All", "All", query, savedOnly, limit)
+
+    fun selectExpectedExamFilter(exam: String) {
+        _uiState.update { it.copy(expectedExamFilter = exam) }
+        analyzeExpectedQuestions(exam)
+    }
+
+    fun analyzeExpectedQuestions(exam: String = _uiState.value.expectedExamFilter) {
+        if (_uiState.value.isAnalyzingExpected) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isAnalyzingExpected = true) }
+            val state = _uiState.value
+            val allQuestions = repository.getAllQuestions()
+            val report = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                com.example.util.ExamQuestionPredictor.analyze(
+                    papers = state.questionPapers,
+                    allQuestions = allQuestions,
+                    currentAffairs = state.currentAffairs,
+                    mistakes = state.mistakes,
+                    telemetry = state.questionTelemetry,
+                    selectedExam = exam
+                )
+            }
+            _uiState.update { it.copy(isAnalyzingExpected = false, examPredictionReport = report) }
+        }
+    }
+
+    fun startExpectedQuestionsQuiz(questions: List<PaperQuestionEntity>, title: String) {
+        if (questions.isEmpty()) return
+        val numbered = questions.mapIndexed { idx, q -> q.copy(questionNumber = idx + 1) }
+        val paper = QuestionPaperEntity(
+            id = "custom_expected_${System.currentTimeMillis()}",
+            exam = "Predicted",
+            title = title,
+            year = 2026,
+            durationMinutes = (numbered.size * 1.2).toInt().coerceAtLeast(10),
+            totalMarks = numbered.size,
+            questionCount = numbered.size,
+            isMockTest = true,
+            marksPerCorrect = 1.0,
+            negativeMark = 0.25,
+            patternSummary = "+1.0 / −0.25 · Auto-Compared High-Yield Set",
+            sectionsSummary = "Top ${numbered.size} expected questions from PYQs, mocks & live news"
+        )
+        _uiState.update { it.clearOverlays() }
+        launchSession(paper, numbered)
+    }
+
     suspend fun loadAllQuotes(): List<StudyLibraryEntity> = repository.getAllQuotes()
     suspend fun loadAlmanacByMonth(monthShort: String): List<StudyLibraryEntity> = repository.getAlmanacByMonth(monthShort)
 
     fun toggleLibraryBookmark(item: StudyLibraryEntity) {
         viewModelScope.launch { repository.toggleLibraryBookmark(item.id, item.isBookmarked) }
+    }
+
+    // --- Bilingual Content Display & Distraction-Free Reading Mode ---
+    fun setContentLangMode(mode: ContentLangMode) {
+        viewModelScope.launch { prefsManager.setContentLangMode(mode.code) }
+    }
+
+    fun openReadingMode(items: List<ReadingItem>, initialIndex: Int = 0) {
+        if (items.isEmpty()) return
+        _uiState.update {
+            it.copy(
+                showReadingMode = true,
+                readingQueue = items,
+                readingInitialIndex = initialIndex.coerceIn(0, items.lastIndex)
+            )
+        }
+    }
+
+    fun closeReadingMode() {
+        _uiState.update { it.copy(showReadingMode = false) }
+    }
+
+    fun speakReadingItem(item: ReadingItem, mode: ContentLangMode) {
+        val speakText = when (mode) {
+            ContentLangMode.HI -> "${item.titleHi}. ${item.bodyHi}"
+            ContentLangMode.EN -> "${item.titleEn}. ${item.bodyEn}"
+            ContentLangMode.BOTH -> "${item.titleEn}. ${item.bodyEn}. ${item.titleHi}. ${item.bodyHi}"
+        }
+        val langCode = if (mode == ContentLangMode.HI) "hi" else "en"
+        val headline = if (mode == ContentLangMode.HI) item.titleHi else item.titleEn
+        ttsManager.startBrief(listOf(headline to speakText.take(3500)), langCode)
+    }
+
+    fun stopReadingItem() {
+        ttsManager.stop()
+    }
+
+    fun toggleReadingItemBookmark(item: ReadingItem) {
+        val nextBookmarked = !item.isBookmarked
+        _uiState.update { st ->
+            st.copy(
+                readingQueue = st.readingQueue.map {
+                    if (it.id == item.id) it.copy(isBookmarked = nextBookmarked) else it
+                }
+            )
+        }
+        viewModelScope.launch {
+            when {
+                item.libraryEntity != null ->
+                    repository.toggleLibraryBookmark(item.libraryEntity.id, item.isBookmarked)
+                item.id.startsWith("ca_") ->
+                    repository.toggleAffairBookmark(item.id.removePrefix("ca_"), nextBookmarked)
+                item.id.startsWith("gk_") ->
+                    repository.toggleGkBookmark(item.id.removePrefix("gk_"), nextBookmarked)
+                item.id.startsWith("st_") ->
+                    repository.toggleStateExamBookmark(item.id.removePrefix("st_"), nextBookmarked)
+                item.id.startsWith("sci_") ->
+                    repository.toggleScienceBookmark(item.id.removePrefix("sci_"), nextBookmarked)
+                item.id.startsWith("math_") ->
+                    repository.toggleMathBookmark(item.id.removePrefix("math_"), nextBookmarked)
+            }
+        }
     }
 
     override fun onCleared() {

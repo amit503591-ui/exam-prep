@@ -226,7 +226,28 @@ data class AppStrings(
     val sourcesActiveNote: String,
     val bookmarkedOnlyLabel: String,
     val copyQuoteLabel: String,
-    val copiedLabel: String
+    val copiedLabel: String,
+    // Ads Toggle, Most Expected Questions, Short Tricks
+    val adsSectionTitle: String,
+    val adsEnabledLabel: String,
+    val adsDisabledNote: String,
+    val adsEnabledNote: String,
+    val expectedQuestionsTitle: String,
+    val expectedQuestionsSubtitle: String,
+    val autoCompareBadge: String,
+    val practiceTopExpected: String,
+    val expectedQsTab: String,
+    val compareMatrixTab: String,
+    val shortTricksTitle: String,
+    val shortTricksSubtitle: String,
+    val viewShortTrick: String,
+    val copiedTrickLabel: String,
+    // Bilingual Reading Mode & 50,000+ Vault Expansion
+    val readingModeTitle: String,
+    val readerSettingsLabel: String,
+    val readModeLabel: String,
+    val contentLangTitle: String,
+    val vaultBuildingLabel: String
 )
 
 private val EnglishStrings = AppStrings(
@@ -436,15 +457,34 @@ private val EnglishStrings = AppStrings(
     quoteOfDay = "Daily Inspiration",
     todayAlmanac = "Today in Days & History",
     nextQuote = "Next Quote",
-    vaultBrowserTitle = "10,000+ Offline Vault",
-    vaultBrowserSubtitle = "Periodic table, vocab, CS, polity & solved quant",
+    vaultBrowserTitle = "60,000+ Offline Vault",
+    vaultBrowserSubtitle = "Bilingual EN+HI notes, CS, Polity, Science & Quant drills",
     loadMoreLabel = "Load More",
     officialPortalBtn = "Official Portal",
     sourcesTitle = "Content Sources",
     sourcesActiveNote = "Fetches concurrently over HTTPS with multi-layer title, URL & similarity deduplication.",
     bookmarkedOnlyLabel = "Saved",
     copyQuoteLabel = "Copy",
-    copiedLabel = "Quote copied"
+    copiedLabel = "Quote copied",
+    adsSectionTitle = "Ads & Distraction-Free Mode",
+    adsEnabledLabel = "Show Banner Ads",
+    adsDisabledNote = "Ads are turned off — bottom banner is hidden and WebView is unloaded.",
+    adsEnabledNote = "A single 320×50 labeled banner appears on main browsing tabs when online.",
+    expectedQuestionsTitle = "Most Expected Questions",
+    expectedQuestionsSubtitle = "Auto-compared across PYQs, mocks, live news & mistakes",
+    autoCompareBadge = "AUTO-COMPARED EXAM PREDICTOR",
+    practiceTopExpected = "Practice Top Expected Quiz",
+    expectedQsTab = "Expected Qs",
+    compareMatrixTab = "Compare Matrix",
+    shortTricksTitle = "Short Tricks & Mnemonics",
+    shortTricksSubtitle = "20 topics · bilingual formulas & memory hacks",
+    viewShortTrick = "Short Trick",
+    copiedTrickLabel = "Trick copied",
+    readingModeTitle = "Reading Mode",
+    readerSettingsLabel = "Reader Appearance",
+    readModeLabel = "Read",
+    contentLangTitle = "Study Content Language",
+    vaultBuildingLabel = "Building 60,000+ bilingual offline vault"
 )
 
 private val HindiStrings = AppStrings(
@@ -654,15 +694,34 @@ private val HindiStrings = AppStrings(
     quoteOfDay = "आज का सुविचार",
     todayAlmanac = "आज का दिन व इतिहास",
     nextQuote = "अगला सुविचार",
-    vaultBrowserTitle = "10,000+ ऑफ़लाइन संग्रह",
-    vaultBrowserSubtitle = "आवर्त सारणी, शब्दकोश, CS, संविधान व हल गणित",
+    vaultBrowserTitle = "60,000+ ऑफ़लाइन संग्रह",
+    vaultBrowserSubtitle = "हिंदी+अंग्रेज़ी नोट्स, CS, संविधान, विज्ञान व गणित अभ्यास",
     loadMoreLabel = "और लोड करें",
     officialPortalBtn = "आधिकारिक पोर्टल",
     sourcesTitle = "सामग्री स्रोत",
     sourcesActiveNote = "HTTPS पर एक साथ फ़ेच करके डुप्लीकेट शीर्षक, URL व समान समाचार अपने आप हटाए जाते हैं।",
     bookmarkedOnlyLabel = "सहेजे गए",
     copyQuoteLabel = "कॉपी",
-    copiedLabel = "सुविचार कॉपी किया गया"
+    copiedLabel = "सुविचार कॉपी किया गया",
+    adsSectionTitle = "विज्ञापन नियंत्रण (Ads-Free मोड)",
+    adsEnabledLabel = "बैनर विज्ञापन दिखाएँ",
+    adsDisabledNote = "विज्ञापन बंद हैं — नीचे का बैनर हट गया है और WebView लोड नहीं होता।",
+    adsEnabledNote = "ऑनलाइन रहने पर मुख्य टैब पर एक छोटा लेबल वाला 320×50 बैनर दिखता है।",
+    expectedQuestionsTitle = "सर्वाधिक संभावित प्रश्न",
+    expectedQuestionsSubtitle = "PYQ, मॉक, ताज़ा समाचार व गलत प्रश्नों की ऑटो-तुलना",
+    autoCompareBadge = "ऑटो-कम्पेयर परीक्षा प्रिडिक्टर",
+    practiceTopExpected = "शीर्ष संभावित प्रश्नों का क्विज़",
+    expectedQsTab = "संभावित प्रश्न",
+    compareMatrixTab = "तुलना मैट्रिक्स",
+    shortTricksTitle = "शॉर्ट ट्रिक्स व मेमोरी कोड",
+    shortTricksSubtitle = "20 विषय · हिंदी व अंग्रेज़ी सूत्र और शॉर्टकट",
+    viewShortTrick = "शॉर्ट ट्रिक",
+    copiedTrickLabel = "ट्रिक कॉपी की गई",
+    readingModeTitle = "पठन मोड (Reading Mode)",
+    readerSettingsLabel = "पठन सेटिंग्स",
+    readModeLabel = "पढ़ें",
+    contentLangTitle = "अध्ययन सामग्री की भाषा",
+    vaultBuildingLabel = "60,000+ द्विभाषी ऑफ़लाइन संग्रह तैयार हो रहा है"
 )
 
 /** Translates filter/category/status chip display labels without altering DB keys. */
@@ -753,6 +812,13 @@ fun AppStrings.translateLabel(raw: String): String {
         "Leadership" -> "नेतृत्व"
         "Wisdom" -> "विवेक"
         "Courage" -> "साहस"
+        "Reasoning" -> "रीज़निंग"
+        "Computer & CS" -> "कंप्यूटर व CS"
+        "Pedagogy" -> "शिक्षाशास्त्र"
+        "Sports & Awards" -> "खेल व पुरस्कार"
+        "Current Affairs" -> "करेंट अफेयर्स"
+        "State Special" -> "राज्य विशेष"
+        "Static GK" -> "स्टैटिक GK"
         else -> raw
     }
 }

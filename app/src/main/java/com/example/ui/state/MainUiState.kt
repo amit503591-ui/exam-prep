@@ -23,6 +23,8 @@ import com.example.data.local.StudyLibraryEntity
 import com.example.data.local.UserPreferences
 import com.example.util.AppReleaseInfo
 import com.example.util.AudioQuizState
+import com.example.util.ExamPredictionReport
+import com.example.util.ReadingItem
 import com.example.util.TtsPlaybackState
 import java.io.File
 
@@ -137,6 +139,18 @@ data class MainUiState(
     val showCourseSyllabus: Boolean = false,
     val showQuotesAlmanac: Boolean = false,
     val showVaultBrowser: Boolean = false,
+    val showExpectedQuestions: Boolean = false,
+    val showShortTricks: Boolean = false,
+    val showReadingMode: Boolean = false,
+    val readingQueue: List<ReadingItem> = emptyList(),
+    val readingInitialIndex: Int = 0,
+    val isBuildingFiftyK: Boolean = false,
+    val fiftyKInserted: Int = 0,
+    val fiftyKTarget: Int = 54000,
+    val shortTricksInitialCategory: String = "All",
+    val expectedExamFilter: String = "All",
+    val isAnalyzingExpected: Boolean = false,
+    val examPredictionReport: ExamPredictionReport? = null,
     val showCustomMockBuilder: Boolean = false,
     val editingNoteTarget: EditingNoteTarget? = null,
     val selectedPeriod: AffairPeriod = AffairPeriod.DAILY,

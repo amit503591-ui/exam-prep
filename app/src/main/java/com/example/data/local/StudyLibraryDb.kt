@@ -39,6 +39,7 @@ data class LibraryCounts(
     val quoteCount: Int = 0,
     val almanacCount: Int = 0,
     val vaultCount: Int = 0,
+    val trickCount: Int = 0,
     val totalCount: Int = 0
 )
 

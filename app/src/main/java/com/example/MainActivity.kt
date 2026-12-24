@@ -79,6 +79,9 @@ import com.example.ui.screens.PapersScreen
 import com.example.ui.screens.PlannerScreen
 import com.example.ui.screens.QuotesAlmanacScreen
 import com.example.ui.screens.SchoolBooksScreen
+import com.example.ui.screens.ExpectedQuestionsScreen
+import com.example.ui.screens.ReadingModeScreen
+import com.example.ui.screens.ShortTricksScreen
 import com.example.ui.screens.StudyHubScreen
 import com.example.ui.screens.VaultBrowserScreen
 import com.example.ui.state.AffairPeriod
@@ -87,6 +90,7 @@ import com.example.ui.state.MainUiState
 import com.example.ui.state.PapersMode
 import com.example.ui.theme.DailyPulseTheme
 import com.example.ui.theme.LocalAccents
+import com.example.util.ContentLangMode
 import com.example.util.LocalAppStrings
 import com.example.util.stringsForLanguage
 
@@ -174,7 +178,10 @@ private fun DailyPulseRoot(
         !state.showSchoolBooks &&
         !state.showCourseSyllabus &&
         !state.showQuotesAlmanac &&
-        !state.showVaultBrowser
+        !state.showVaultBrowser &&
+        !state.showExpectedQuestions &&
+        !state.showShortTricks &&
+        !state.showReadingMode
 
     if (showChrome && state.selectedTab != AppTab.HOME) {
         BackHandler { viewModel.selectTab(AppTab.HOME) }
@@ -195,7 +202,7 @@ private fun DailyPulseRoot(
                         onNext = viewModel::nextAudioItem,
                         onStop = viewModel::stopAudioBrief
                     )
-                    if (showChrome && !state.isOffline) {
+                    if (showChrome && !state.isOffline && state.preferences.adsEnabled) {
                         AdsterraBanner()
                     }
                     if (showChrome && !useRail) {
@@ -212,6 +219,20 @@ private fun DailyPulseRoot(
                     val contentModifier = Modifier.fillMaxSize().widthIn(max = 860.dp)
 
                     when {
+                        state.showReadingMode && state.readingQueue.isNotEmpty() -> {
+                            ReadingModeScreen(
+                                items = state.readingQueue,
+                                initialIndex = state.readingInitialIndex,
+                                initialLangMode = ContentLangMode.fromCode(state.preferences.contentLangMode),
+                                isSpeaking = state.ttsState.isPlaying,
+                                onChangeLangMode = viewModel::setContentLangMode,
+                                onToggleBookmark = viewModel::toggleReadingItemBookmark,
+                                onSpeakItem = viewModel::speakReadingItem,
+                                onStopSpeaking = viewModel::stopReadingItem,
+                                onClose = viewModel::closeReadingMode,
+                                modifier = contentModifier
+                            )
+                        }
                         state.activePaperSession != null -> {
                             PaperPracticeScreen(
                                 session = state.activePaperSession,
@@ -321,6 +342,9 @@ private fun DailyPulseRoot(
                         state.showSchoolBooks -> {
                             SchoolBooksScreen(
                                 totalCount = state.libraryCounts.schoolCount,
+                                contentLangMode = ContentLangMode.fromCode(state.preferences.contentLangMode),
+                                onChangeContentLangMode = viewModel::setContentLangMode,
+                                onOpenReadingMode = viewModel::openReadingMode,
                                 onQuery = viewModel::querySchoolBooks,
                                 onToggleBookmark = viewModel::toggleLibraryBookmark,
                                 onBack = { viewModel.setShowSchoolBooks(false) },
@@ -330,6 +354,9 @@ private fun DailyPulseRoot(
                         state.showCourseSyllabus -> {
                             CoursesSyllabusScreen(
                                 totalCount = state.libraryCounts.courseCount,
+                                contentLangMode = ContentLangMode.fromCode(state.preferences.contentLangMode),
+                                onChangeContentLangMode = viewModel::setContentLangMode,
+                                onOpenReadingMode = viewModel::openReadingMode,
                                 onQuery = viewModel::queryCourseSyllabus,
                                 onToggleBookmark = viewModel::toggleLibraryBookmark,
                                 onBack = { viewModel.setShowCourseSyllabus(false) },
@@ -338,6 +365,9 @@ private fun DailyPulseRoot(
                         }
                         state.showQuotesAlmanac -> {
                             QuotesAlmanacScreen(
+                                contentLangMode = ContentLangMode.fromCode(state.preferences.contentLangMode),
+                                onChangeContentLangMode = viewModel::setContentLangMode,
+                                onOpenReadingMode = viewModel::openReadingMode,
                                 onLoadQuotes = viewModel::loadAllQuotes,
                                 onLoadAlmanac = viewModel::loadAlmanacByMonth,
                                 onToggleBookmark = viewModel::toggleLibraryBookmark,
@@ -348,9 +378,43 @@ private fun DailyPulseRoot(
                         state.showVaultBrowser -> {
                             VaultBrowserScreen(
                                 totalCount = state.totalVaultItems,
+                                contentLangMode = ContentLangMode.fromCode(state.preferences.contentLangMode),
+                                isBuildingFiftyK = state.isBuildingFiftyK,
+                                fiftyKInserted = state.fiftyKInserted,
+                                fiftyKTarget = state.fiftyKTarget,
+                                onChangeContentLangMode = viewModel::setContentLangMode,
+                                onOpenReadingMode = viewModel::openReadingMode,
                                 onQuery = viewModel::queryVaultItems,
                                 onToggleBookmark = viewModel::toggleLibraryBookmark,
                                 onBack = { viewModel.setShowVaultBrowser(false) },
+                                modifier = contentModifier
+                            )
+                        }
+                        state.showExpectedQuestions -> {
+                            ExpectedQuestionsScreen(
+                                report = state.examPredictionReport,
+                                isLoading = state.isAnalyzingExpected,
+                                selectedExam = state.expectedExamFilter,
+                                bookmarkedMcqIds = state.bookmarkedMcqs.keys,
+                                onSelectExam = viewModel::selectExpectedExamFilter,
+                                onRefreshAnalysis = { viewModel.analyzeExpectedQuestions(state.expectedExamFilter) },
+                                onStartExpectedQuiz = viewModel::startExpectedQuestionsQuiz,
+                                onToggleBookmarkMcq = viewModel::toggleBookmarkMcq,
+                                onOpenShortTricksForTopic = { topic -> viewModel.setShowShortTricks(true, topic) },
+                                onBack = { viewModel.setShowExpectedQuestions(false) },
+                                modifier = contentModifier
+                            )
+                        }
+                        state.showShortTricks -> {
+                            ShortTricksScreen(
+                                initialCategory = state.shortTricksInitialCategory,
+                                totalCount = state.libraryCounts.trickCount,
+                                contentLangMode = ContentLangMode.fromCode(state.preferences.contentLangMode),
+                                onChangeContentLangMode = viewModel::setContentLangMode,
+                                onOpenReadingMode = viewModel::openReadingMode,
+                                onQuery = viewModel::queryShortTricks,
+                                onToggleBookmark = viewModel::toggleLibraryBookmark,
+                                onBack = { viewModel.setShowShortTricks(false) },
                                 modifier = contentModifier
                             )
                         }
@@ -403,6 +467,8 @@ private fun DailyPulseRoot(
                                 onCheckForUpdate = { slug -> viewModel.checkForAppUpdate(slug, isAutoCheck = false) },
                                 onDownloadAndInstallUpdate = viewModel::downloadAndInstallUpdate,
                                 onInstallDownloadedApk = viewModel::installDownloadedApk,
+                                onToggleAds = viewModel::setAdsEnabled,
+                                onSelectContentLangMode = viewModel::setContentLangMode,
                                 modifier = contentModifier
                             )
                         }
@@ -431,6 +497,8 @@ private fun DailyPulseRoot(
                                 onOpenCourseSyllabus = { viewModel.setShowCourseSyllabus(true) },
                                 onOpenQuotesAlmanac = { viewModel.setShowQuotesAlmanac(true) },
                                 onOpenVaultBrowser = { viewModel.setShowVaultBrowser(true) },
+                                onOpenExpectedQuestions = { viewModel.setShowExpectedQuestions(true) },
+                                onOpenShortTricks = { viewModel.setShowShortTricks(true, "All") },
                                 onStartAudioBrief = { viewModel.startAudioBrief(state.currentAffairs) },
                                 onToggleLanguage = {
                                     val next = if (state.preferences.languageCode == "hi") "en" else "hi"
@@ -460,6 +528,7 @@ private fun DailyPulseRoot(
                                 onEditNote = viewModel::openNoteEditor,
                                 onToggleBookmark = { viewModel.toggleAffairBookmark(it.id, it.isBookmarked) },
                                 onToggleRead = { viewModel.toggleAffairRead(it.id, it.isRead) },
+                                onOpenReadingMode = viewModel::openReadingMode,
                                 modifier = contentModifier
                             )
                             AppTab.STUDY -> StudyHubScreen(
@@ -475,6 +544,9 @@ private fun DailyPulseRoot(
                                 onToggleScienceBookmark = { viewModel.toggleScienceBookmark(it.id, it.isBookmarked) },
                                 onToggleMathBookmark = { viewModel.toggleMathBookmark(it.id, it.isBookmarked) },
                                 onOpenFlashcards = { viewModel.setShowFlashcards(true) },
+                                onOpenShortTricks = { topic -> viewModel.setShowShortTricks(true, topic) },
+                                onOpenReadingMode = viewModel::openReadingMode,
+                                onChangeContentLangMode = viewModel::setContentLangMode,
                                 onEditNote = viewModel::openNoteEditor,
                                 modifier = contentModifier
                             )

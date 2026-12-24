@@ -40,6 +40,7 @@ import com.example.data.local.ClassLibrarySeed
 import com.example.data.local.CourseSyllabusSeed
 import com.example.data.local.JobVacancyEntity
 import com.example.data.local.LibraryCounts
+import com.example.data.local.MegaFiftyKExpansionSeed
 import com.example.data.local.MegaKnowledgeVaultSeed
 import com.example.data.local.MegaSeedAffairsAndMcqs
 import com.example.data.local.MegaSeedGk
@@ -115,7 +116,8 @@ class StudyRepository(
         val quote = libraryDao.countByHub("QUOTE")
         val almanac = libraryDao.countByHub("ALMANAC")
         val vault = libraryDao.countByHub("VAULT")
-        LibraryCounts(school, course, quote, almanac, vault, school + course + quote + almanac + vault)
+        val tricks = libraryDao.countByHub("TRICK")
+        LibraryCounts(school, course, quote, almanac, vault, tricks, school + course + quote + almanac + vault + tricks)
     }
 
     suspend fun queryLibrary(
@@ -269,6 +271,33 @@ class StudyRepository(
                 database.withTransaction {
                     libraryDao.insertAllIgnore(chunk)
                 }
+            }
+        }
+        if (libraryDao.countByHub("TRICK") < 60) {
+            database.withTransaction {
+                libraryDao.insertAllIgnore(com.example.data.local.ShortTricksSeed.items())
+            }
+        }
+        getLibraryCounts()
+    }
+
+    /**
+     * Seeds the 51,500+ additional unique bilingual (EN+HI) vault records in
+     * streamed 1,500-row SQLite transactions so memory stays flat and repeat
+     * launches return immediately once count >= 58,000.
+     */
+    suspend fun seedFiftyKVaultIfNeeded(
+        onProgress: (inserted: Int, target: Int) -> Unit
+    ): LibraryCounts = withContext(Dispatchers.IO) {
+        val current = libraryDao.countByHub("VAULT")
+        if (current < 58000) {
+            var inserted = 0
+            MegaFiftyKExpansionSeed.streamChunks(chunkSize = 1500) { chunk ->
+                database.withTransaction {
+                    libraryDao.insertAllIgnore(chunk)
+                }
+                inserted += chunk.size
+                onProgress(inserted, MegaFiftyKExpansionSeed.ESTIMATED_TOTAL)
             }
         }
         getLibraryCounts()

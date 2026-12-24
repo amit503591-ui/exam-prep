@@ -37,7 +37,9 @@ data class UserPreferences(
     val readingComfort: String = "default", // default, sepia
     val updateRepoSlug: String = "amit503591-ui/exam-prep", // GitHub Releases updater default
     val autoCheckUpdates: Boolean = true,
-    val lastUpdateCheckMillis: Long = 0L
+    val lastUpdateCheckMillis: Long = 0L,
+    val adsEnabled: Boolean = true,
+    val contentLangMode: String = "both" // en, hi, both
 )
 
 class PreferencesManager(private val context: Context) {
@@ -61,6 +63,8 @@ class PreferencesManager(private val context: Context) {
         val UPDATE_REPO_SLUG = stringPreferencesKey("update_repo_slug")
         val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
         val LAST_UPDATE_CHECK_MILLIS = longPreferencesKey("last_update_check_millis")
+        val ADS_ENABLED = booleanPreferencesKey("ads_enabled")
+        val CONTENT_LANG_MODE = stringPreferencesKey("content_lang_mode")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.dailyPulsePrefs.data.map { prefs ->
@@ -86,7 +90,9 @@ class PreferencesManager(private val context: Context) {
             readingComfort = prefs[Keys.READING_COMFORT] ?: "default",
             updateRepoSlug = prefs[Keys.UPDATE_REPO_SLUG]?.takeIf { it.isNotBlank() } ?: "amit503591-ui/exam-prep",
             autoCheckUpdates = prefs[Keys.AUTO_CHECK_UPDATES] ?: true,
-            lastUpdateCheckMillis = prefs[Keys.LAST_UPDATE_CHECK_MILLIS] ?: 0L
+            lastUpdateCheckMillis = prefs[Keys.LAST_UPDATE_CHECK_MILLIS] ?: 0L,
+            adsEnabled = prefs[Keys.ADS_ENABLED] ?: true,
+            contentLangMode = prefs[Keys.CONTENT_LANG_MODE] ?: "both"
         )
     }
 
@@ -138,6 +144,14 @@ class PreferencesManager(private val context: Context) {
 
     suspend fun recordUpdateCheck(timestampMillis: Long) {
         context.dailyPulsePrefs.edit { it[Keys.LAST_UPDATE_CHECK_MILLIS] = timestampMillis }
+    }
+
+    suspend fun setAdsEnabled(enabled: Boolean) {
+        context.dailyPulsePrefs.edit { it[Keys.ADS_ENABLED] = enabled }
+    }
+
+    suspend fun setContentLangMode(mode: String) {
+        context.dailyPulsePrefs.edit { it[Keys.CONTENT_LANG_MODE] = mode }
     }
 
     suspend fun recordDailyStudyActivity(incrementRead: Boolean = true) {

@@ -67,6 +67,8 @@ import com.example.ui.components.TagPill
 import com.example.ui.state.MainUiState
 import com.example.ui.theme.LocalAccents
 import com.example.util.AppUpdateManager
+import com.example.util.ContentLangMode
+import com.example.util.ContentLangModeBar
 import com.example.util.LocalAppStrings
 import com.example.util.translateLabel
 import java.text.SimpleDateFormat
@@ -112,6 +114,8 @@ fun BookmarksAndSettingsScreen(
     onCheckForUpdate: (repoSlug: String) -> Unit,
     onDownloadAndInstallUpdate: () -> Unit,
     onInstallDownloadedApk: () -> Unit,
+    onToggleAds: (Boolean) -> Unit,
+    onSelectContentLangMode: (ContentLangMode) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler { onBack() }
@@ -343,6 +347,11 @@ fun BookmarksAndSettingsScreen(
                                 )
                             }
                         }
+                        Text(strings.contentLangTitle, style = MaterialTheme.typography.labelLarge)
+                        ContentLangModeBar(
+                            selected = ContentLangMode.fromCode(state.preferences.contentLangMode),
+                            onSelect = onSelectContentLangMode
+                        )
                         Text(strings.fontSizeLabel, style = MaterialTheme.typography.labelLarge)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf("small" to "A− ${strings.fontSmall}", "normal" to "A ${strings.fontNormal}", "large" to "A+ ${strings.fontLarge}").forEach { (scale, label) ->
@@ -382,6 +391,45 @@ fun BookmarksAndSettingsScreen(
                         ) {
                             Text("${strings.examCountdown}: ${state.preferences.targetExamName} (${state.preferences.targetExamDateIso})")
                         }
+                    }
+                }
+            }
+
+            // Ads & Distraction-Free Mode Toggle Card
+            item(key = "ads_toggle_card") {
+                EditorialCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = strings.adsSectionTitle,
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                text = if (state.preferences.adsEnabled) strings.adsEnabledNote else strings.adsDisabledNote,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (state.preferences.adsEnabled) {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                } else {
+                                    accents.tealInk
+                                }
+                            )
+                        }
+                        Switch(
+                            checked = state.preferences.adsEnabled,
+                            onCheckedChange = onToggleAds,
+                            modifier = Modifier.testTag("ads_enabled_switch")
+                        )
                     }
                 }
             }
@@ -857,12 +905,12 @@ fun BookmarksAndSettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = "Sources: Live news headlines are fetched over HTTPS from public RSS feeds (BBC News, The Hindu). Static GK, science, maths, and syllabus checklists are curated for self-study reference.",
+                            text = "Sources: Live news headlines are fetched over HTTPS from ${state.feedSourceNames.size} public RSS/Atom feeds (The Hindu, Indian Express, PIB, BBC, NASA, UN, Amar Ujala, BBC Hindi & more). Static GK, science, maths, and syllabus checklists are curated for self-study reference.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = "Privacy & Data Safety: No account and no personal profile tracking. Your bookmarks, folders, notes, mistakes, syllabus progress, and focus logs stay strictly on your device. An optional clearly labeled 320×50 banner ad is shown on main browsing tabs when online.",
+                            text = "Privacy & Data Safety: No account and no personal profile tracking. Your bookmarks, folders, notes, mistakes, syllabus progress, and focus logs stay strictly on your device. Optional labeled 320×50 banner ads can be disabled anytime above.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

@@ -38,54 +38,95 @@ data class FeedSyncResult(
 
 class RssNewsFetcher {
     private val client = OkHttpClient.Builder()
-        .connectTimeout(7, TimeUnit.SECONDS)
-        .readTimeout(9, TimeUnit.SECONDS)
+        .connectTimeout(6, TimeUnit.SECONDS)
+        .readTimeout(8, TimeUnit.SECONDS)
         .followRedirects(true)
         .followSslRedirects(true)
         .build()
 
-    /** 26 curated public HTTPS RSS/Atom feeds covering National, Economy, Sci-Tech, Defence, Environment, Sports & World. */
+    /** 54 curated public HTTPS RSS/Atom feeds (EN + HI) covering National, Polity, Economy, Sci-Tech, Defence, Environment, Awards, Sports, Exams & World. */
     val sources: List<FeedSource> = listOf(
-        // National & Governance
+        // National & Governance (12)
         FeedSource("The Hindu National", "https://www.thehindu.com/news/national/feeder/default.rss", "National", "India"),
         FeedSource("Indian Express India", "https://indianexpress.com/section/india/feed/", "National", "India"),
         FeedSource("Times of India", "https://timesofindia.indiatimes.com/rssfeeds/-2128936835.cms", "National", "India"),
         FeedSource("NDTV India", "https://feeds.feedburner.com/ndtvnews-india-news", "National", "India"),
         FeedSource("Hindustan Times", "https://www.hindustantimes.com/feeds/rss/india-news/rssfeed.xml", "National", "India"),
         FeedSource("Deccan Herald", "https://www.deccanherald.com/india.rss", "National", "India"),
+        FeedSource("India Today National", "https://www.indiatoday.in/rss/1206578", "National", "India"),
+        FeedSource("Scroll India", "https://scroll.in/feeds/feed.rss", "National", "India"),
+        FeedSource("LiveMint News", "https://www.livemint.com/rss/news", "National", "India"),
         FeedSource("PIB / Govt India News", "https://news.google.com/rss/search?q=site:pib.gov.in&hl=en-IN&gl=IN&ceid=IN:en", "National", "India"),
-        FeedSource("India Education & Exams", "https://news.google.com/rss/search?q=UPSC+OR+SSC+OR+RPSC+OR+NCERT+exam+India&hl=en-IN&gl=IN&ceid=IN:en", "National", "India"),
+        FeedSource("Supreme Court & Polity", "https://news.google.com/rss/search?q=Supreme+Court+of+India+OR+Constitution+Bench+OR+Parliament+Bill&hl=en-IN&gl=IN&ceid=IN:en", "National", "India"),
+        FeedSource("Govt Schemes & Yojanas", "https://news.google.com/rss/search?q=PM+Yojana+OR+Union+Cabinet+approved+scheme+India&hl=en-IN&gl=IN&ceid=IN:en", "National", "India"),
 
-        // Economy, Banking & Business
+        // Exams, Jobs & Education (5)
+        FeedSource("India Education & Exams", "https://news.google.com/rss/search?q=UPSC+OR+SSC+OR+RPSC+OR+NCERT+exam+India&hl=en-IN&gl=IN&ceid=IN:en", "National", "India"),
+        FeedSource("Indian Express Education", "https://indianexpress.com/section/education/feed/", "National", "India"),
+        FeedSource("NDTV Education", "https://feeds.feedburner.com/ndtvnews-latest", "National", "India"),
+        FeedSource("Govt Job Alerts", "https://news.google.com/rss/search?q=SSC+OR+UPSC+OR+IBPS+OR+RRB+recruitment+notification+2026&hl=en-IN&gl=IN&ceid=IN:en", "National", "India"),
+        FeedSource("State PSC & Teaching", "https://news.google.com/rss/search?q=RPSC+OR+UPPSC+OR+BPSC+OR+CTET+OR+REET+notification&hl=en-IN&gl=IN&ceid=IN:en", "National", "India"),
+
+        // Economy, Banking & Business (9)
         FeedSource("BBC Business", "https://feeds.bbci.co.uk/news/business/rss.xml", "Economy", "Global"),
         FeedSource("The Hindu Business", "https://www.thehindu.com/business/Economy/feeder/default.rss", "Economy", "India"),
         FeedSource("Economic Times", "https://economictimes.indiatimes.com/news/economy/rssfeeds/1373380680.cms", "Economy", "India"),
         FeedSource("LiveMint Economy", "https://www.livemint.com/rss/economy", "Economy", "India"),
         FeedSource("Business Standard", "https://www.business-standard.com/rss/economy-policy-102.rss", "Economy", "India"),
+        FeedSource("Financial Express", "https://www.financialexpress.com/economy/feed/", "Economy", "India"),
+        FeedSource("Moneycontrol Economy", "https://www.moneycontrol.com/rss/economy.xml", "Economy", "India"),
         FeedSource("RBI & Banking Updates", "https://news.google.com/rss/search?q=RBI+monetary+policy+OR+India+GDP+inflation&hl=en-IN&gl=IN&ceid=IN:en", "Economy", "India"),
+        FeedSource("SEBI & GST Policy", "https://news.google.com/rss/search?q=SEBI+OR+GST+Council+OR+Union+Budget+India&hl=en-IN&gl=IN&ceid=IN:en", "Economy", "India"),
 
-        // Science, Space & Tech
+        // Science, Space, Health & Tech (10)
         FeedSource("BBC Science", "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml", "Science & Tech", "Global"),
         FeedSource("The Hindu Sci-Tech", "https://www.thehindu.com/sci-tech/science/feeder/default.rss", "Science & Tech", "India"),
         FeedSource("NASA Breaking News", "https://www.nasa.gov/rss/dyn/breaking_news.rss", "Science & Tech", "Global"),
         FeedSource("ScienceDaily", "https://www.sciencedaily.com/rss/top/science.xml", "Science & Tech", "Global"),
         FeedSource("Phys.org", "https://phys.org/rss-feed/", "Science & Tech", "Global"),
+        FeedSource("Ars Technica Science", "https://feeds.arstechnica.com/arstechnica/science", "Science & Tech", "Global"),
+        FeedSource("BBC Technology", "https://feeds.bbci.co.uk/news/technology/rss.xml", "Science & Tech", "Global"),
         FeedSource("ISRO & Space Updates", "https://news.google.com/rss/search?q=ISRO+satellite+OR+mission+India&hl=en-IN&gl=IN&ceid=IN:en", "Science & Tech", "India"),
+        FeedSource("AI & Semiconductor India", "https://news.google.com/rss/search?q=India+semiconductor+OR+quantum+mission+OR+AI+mission&hl=en-IN&gl=IN&ceid=IN:en", "Science & Tech", "India"),
+        FeedSource("WHO & Public Health", "https://news.google.com/rss/search?q=WHO+OR+ICMR+vaccine+OR+health+report+India&hl=en-IN&gl=IN&ceid=IN:en", "Science & Tech", "Global"),
 
-        // World / International
+        // World & International Diplomacy (7)
         FeedSource("BBC World", "https://feeds.bbci.co.uk/news/world/rss.xml", "International", "Global"),
         FeedSource("Al Jazeera", "https://www.aljazeera.com/xml/rss/all.xml", "International", "Global"),
         FeedSource("UN News Global", "https://news.un.org/feed/subscribe/en/news/all/rss.xml", "International", "Global"),
         FeedSource("NPR World", "https://feeds.npr.org/1004/rss.xml", "International", "Global"),
+        FeedSource("DW World", "https://rss.dw.com/rdf/rss-en-world", "International", "Global"),
+        FeedSource("The Guardian World", "https://www.theguardian.com/world/rss", "International", "Global"),
+        FeedSource("India Foreign Policy", "https://news.google.com/rss/search?q=MEA+India+bilateral+summit+BRICS+G20+QUAD&hl=en-IN&gl=IN&ceid=IN:en", "International", "India"),
 
-        // Environment, Defence & Sports
+        // Environment, Defence, Awards & Sports (7)
         FeedSource("Guardian Environment", "https://www.theguardian.com/environment/rss", "Environment", "Global"),
+        FeedSource("Climate & Energy India", "https://news.google.com/rss/search?q=Ramsar+OR+tiger+reserve+OR+solar+renewable+India&hl=en-IN&gl=IN&ceid=IN:en", "Environment", "India"),
+        FeedSource("Indian Defence Brief", "https://news.google.com/rss/search?q=DRDO+OR+Indian+Navy+OR+Indian+Air+Force+exercise&hl=en-IN&gl=IN&ceid=IN:en", "Defence", "India"),
         FeedSource("BBC Sport", "https://feeds.bbci.co.uk/sport/rss.xml", "Sports", "Global"),
-        FeedSource("Indian Defence Brief", "https://news.google.com/rss/search?q=DRDO+OR+Indian+Navy+OR+Indian+Air+Force+exercise&hl=en-IN&gl=IN&ceid=IN:en", "Defence", "India")
+        FeedSource("Indian Sports & Medals", "https://news.google.com/rss/search?q=India+gold+medal+OR+world+championship+OR+chess+cricket&hl=en-IN&gl=IN&ceid=IN:en", "Sports", "India"),
+        FeedSource("Awards & Honours", "https://news.google.com/rss/search?q=Padma+OR+Bharat+Ratna+OR+Nobel+Prize+OR+Booker+award&hl=en-IN&gl=IN&ceid=IN:en", "Awards", "Global"),
+        FeedSource("Heritage & UNESCO", "https://news.google.com/rss/search?q=UNESCO+heritage+site+OR+GI+tag+India&hl=en-IN&gl=IN&ceid=IN:en", "National", "India"),
+
+        // Hindi Current Affairs Feeds (4)
+        FeedSource("BBC Hindi", "https://feeds.bbci.co.uk/hindi/rss.xml", "National", "India-HI"),
+        FeedSource("Amar Ujala National", "https://www.amarujala.com/rss/india-news.xml", "National", "India-HI"),
+        FeedSource(
+            "PIB Hindi Updates",
+            "https://news.google.com/rss/search?q=PIB+India+%E0%A4%AF%E0%A5%8B%E0%A4%9C%E0%A4%A8%E0%A4%BE+OR+%E0%A4%AE%E0%A4%82%E0%A4%A4%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AE%E0%A4%82%E0%A4%A1%E0%A4%B2&hl=hi&gl=IN&ceid=IN:hi",
+            "National",
+            "India-HI"
+        ),
+        FeedSource(
+            "Hindi Exam & GK News",
+            "https://news.google.com/rss/search?q=UPSC+OR+SSC+OR+RPSC+%E0%A4%95%E0%A4%B0%E0%A5%87%E0%A4%82%E0%A4%9F+%E0%A4%85%E0%A4%AB%E0%A5%87%E0%A4%AF%E0%A4%B0%E0%A5%8D%E0%A4%B8&hl=hi&gl=IN&ceid=IN:hi",
+            "National",
+            "India-HI"
+        )
     )
 
     suspend fun fetchDailyOneLiners(existingTitles: Set<String> = emptySet()): FeedSyncResult = withContext(Dispatchers.IO) {
-        val semaphore = Semaphore(6)
+        val semaphore = Semaphore(8)
         val perSourceResults = coroutineScope {
             sources.map { source ->
                 async {
@@ -133,7 +174,7 @@ class RssNewsFetcher {
                 if (xml.isBlank()) {
                     return@use SingleFetch(source, emptyList(), "${source.name} returned empty feed")
                 }
-                val parsed = parseRssOrAtom(xml, source).take(8)
+                val parsed = parseRssOrAtom(xml, source).take(10)
                 SingleFetch(source, parsed)
             }
         } catch (e: Exception) {

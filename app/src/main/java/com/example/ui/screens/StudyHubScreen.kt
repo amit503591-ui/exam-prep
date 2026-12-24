@@ -18,8 +18,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -64,7 +66,11 @@ import com.example.ui.state.StudyFilters
 import com.example.ui.state.StudySection
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalAccents
+import com.example.util.BilingualContentHelper
+import com.example.util.ContentLangMode
+import com.example.util.ContentLangModeBar
 import com.example.util.LocalAppStrings
+import com.example.util.ReadingItem
 import com.example.util.translateLabel
 
 @Composable
@@ -81,6 +87,9 @@ fun StudyHubScreen(
     onToggleScienceBookmark: (ScienceNoteEntity) -> Unit,
     onToggleMathBookmark: (MathFormulaEntity) -> Unit,
     onOpenFlashcards: () -> Unit,
+    onOpenShortTricks: (String) -> Unit,
+    onOpenReadingMode: (List<ReadingItem>, Int) -> Unit = { _, _ -> },
+    onChangeContentLangMode: (ContentLangMode) -> Unit = {},
     onEditNote: (String, String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -266,6 +275,124 @@ fun StudyHubScreen(
                     selectedItem = state.selectedMathTopic,
                     onSelected = onSelectMathTopic,
                     useAccentSelection = true
+                )
+            }
+        }
+
+        // Contextual Short Trick Launcher for the Active Topic
+        item {
+            val trickTopic = when (state.selectedStudySection) {
+                StudySection.STATIC_GK -> when (state.selectedGkSection) {
+                    "Polity", "History", "Geography", "Economy" -> state.selectedGkSection
+                    else -> "Static GK"
+                }
+                StudySection.STATE_EXAMS -> when (state.selectedStateFilter) {
+                    "RPSC CI" -> "Computer & CS"
+                    "Rajasthan GK" -> "Rajasthan GK"
+                    "Hindi Grammar" -> "Hindi Grammar"
+                    "English Grammar" -> "English Grammar"
+                    "All" -> "State Special"
+                    else -> "State Special"
+                }
+                StudySection.SCIENCE -> when (state.selectedScienceBranch) {
+                    "Physics", "Chemistry", "Biology" -> state.selectedScienceBranch
+                    else -> "Physics"
+                }
+                StudySection.MATHS -> "Maths"
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                androidx.compose.material3.Surface(
+                    onClick = { onOpenShortTricks(trickTopic) },
+                    shape = RoundedCornerShape(14.dp),
+                    color = accents.goldSoft,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("study_open_topic_tricks")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Bolt,
+                                contentDescription = strings.shortTricksTitle,
+                                tint = accents.gold,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = if (strings.isHindi) {
+                                    "${strings.translateLabel(trickTopic)} ट्रिक्स"
+                                } else {
+                                    "$trickTopic Short Tricks"
+                                },
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1
+                            )
+                        }
+                        Text(
+                            text = "→",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = accents.gold
+                        )
+                    }
+                }
+                androidx.compose.material3.Surface(
+                    onClick = {
+                        val queue = when (state.selectedStudySection) {
+                            StudySection.STATIC_GK -> filteredGk.map(BilingualContentHelper::fromStaticGk)
+                            StudySection.STATE_EXAMS -> filteredStateNotes.map(BilingualContentHelper::fromStateNote)
+                            StudySection.SCIENCE -> filteredScience.map(BilingualContentHelper::fromScience)
+                            StudySection.MATHS -> filteredMaths.map(BilingualContentHelper::fromMath)
+                        }
+                        onOpenReadingMode(queue, 0)
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    color = accents.tealSoft,
+                    modifier = Modifier.testTag("study_open_reading_mode")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.MenuBook,
+                            contentDescription = strings.readingModeTitle,
+                            tint = accents.tealInk,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = strings.readModeLabel,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = accents.tealInk,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(strings.contentLangTitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                ContentLangModeBar(
+                    selected = ContentLangMode.fromCode(state.preferences.contentLangMode),
+                    onSelect = onChangeContentLangMode
                 )
             }
         }

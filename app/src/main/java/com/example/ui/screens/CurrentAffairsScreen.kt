@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Newspaper
@@ -63,7 +64,9 @@ import com.example.ui.state.AffairPeriod
 import com.example.ui.state.MainUiState
 import com.example.ui.state.StudyFilters
 import com.example.ui.theme.LocalAccents
+import com.example.util.BilingualContentHelper
 import com.example.util.LocalAppStrings
+import com.example.util.ReadingItem
 import com.example.util.translateLabel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,6 +84,7 @@ fun CurrentAffairsScreen(
     onEditNote: (String, String) -> Unit,
     onToggleBookmark: (CurrentAffairEntity) -> Unit,
     onToggleRead: (CurrentAffairEntity) -> Unit,
+    onOpenReadingMode: (List<ReadingItem>, Int) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val accents = LocalAccents.current
@@ -159,6 +163,14 @@ fun CurrentAffairsScreen(
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (filtered.isNotEmpty()) {
+                        IconButton(
+                            onClick = { onOpenReadingMode(filtered.map(BilingualContentHelper::fromAffair), 0) },
+                            modifier = Modifier.testTag("affairs_read_mode_btn")
+                        ) {
+                            Icon(Icons.AutoMirrored.Rounded.MenuBook, contentDescription = strings.readingModeTitle, tint = accents.saffron)
+                        }
+                    }
                     IconButton(onClick = { onStartAudio(filtered) }) {
                         Icon(Icons.Rounded.GraphicEq, contentDescription = "Listen to current affairs", tint = accents.teal)
                     }
@@ -263,6 +275,10 @@ fun CurrentAffairsScreen(
                     ExpandableOneLinerCard(
                         affair = affair,
                         personalNote = note,
+                        onOpenReader = {
+                            val idx = filtered.indexOfFirst { it.id == affair.id }.coerceAtLeast(0)
+                            onOpenReadingMode(filtered.map(BilingualContentHelper::fromAffair), idx)
+                        },
                         onToggleBookmark = { onToggleBookmark(affair) },
                         onToggleRead = { onToggleRead(affair) },
                         onEditNote = { onEditNote("ca_${affair.id}", affair.title) },
@@ -289,6 +305,7 @@ fun CurrentAffairsScreen(
 private fun ExpandableOneLinerCard(
     affair: CurrentAffairEntity,
     personalNote: String?,
+    onOpenReader: () -> Unit,
     onToggleBookmark: () -> Unit,
     onToggleRead: () -> Unit,
     onEditNote: () -> Unit,
@@ -383,6 +400,14 @@ private fun ExpandableOneLinerCard(
                     modifier = Modifier.weight(1f)
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onOpenReader) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.MenuBook,
+                            contentDescription = "Open Reading Mode",
+                            tint = accents.saffron,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                     IconButton(onClick = onEditNote) {
                         Icon(
                             imageVector = if (personalNote.isNullOrBlank()) Icons.Outlined.EditNote else Icons.Rounded.EditNote,

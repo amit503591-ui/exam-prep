@@ -14,10 +14,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
@@ -51,7 +52,11 @@ import com.example.ui.components.EditorialCard
 import com.example.ui.components.FilterChipRow
 import com.example.ui.components.TagPill
 import com.example.ui.theme.LocalAccents
+import com.example.util.BilingualContentHelper
+import com.example.util.ContentLangMode
+import com.example.util.ContentLangModeBar
 import com.example.util.LocalAppStrings
+import com.example.util.ReadingItem
 import com.example.util.translateLabel
 
 private val courseLevels = listOf("All", "Certificate", "Diploma", "UG Degree", "PG Degree")
@@ -60,6 +65,9 @@ private val courseUnivs = listOf("All", "VMOU", "RU", "RTU", "BTER", "RKCL", "NI
 @Composable
 fun CoursesSyllabusScreen(
     totalCount: Int,
+    contentLangMode: ContentLangMode = ContentLangMode.BOTH,
+    onChangeContentLangMode: (ContentLangMode) -> Unit = {},
+    onOpenReadingMode: (List<ReadingItem>, Int) -> Unit = { _, _ -> },
     onQuery: suspend (univ: String, level: String, query: String, savedOnly: Boolean, limit: Int) -> List<StudyLibraryEntity>,
     onToggleBookmark: (StudyLibraryEntity) -> Unit,
     onBack: () -> Unit,
@@ -101,6 +109,14 @@ fun CoursesSyllabusScreen(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            if (items.isNotEmpty()) {
+                IconButton(
+                    onClick = { onOpenReadingMode(items.map(BilingualContentHelper::fromLibrary), 0) },
+                    modifier = Modifier.testTag("courses_read_mode_btn")
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.MenuBook, contentDescription = strings.readingModeTitle, tint = accents.saffron)
+                }
+            }
             FilterChip(
                 selected = savedOnly,
                 onClick = { savedOnly = !savedOnly },
@@ -129,7 +145,16 @@ fun CoursesSyllabusScreen(
                 .testTag("courses_search_input")
         )
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(strings.contentLangTitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            ContentLangModeBar(selected = contentLangMode, onSelect = onChangeContentLangMode)
+        }
+        Spacer(Modifier.height(6.dp))
         FilterChipRow(
             items = courseLevels,
             selectedItem = selectedLevel,
@@ -170,10 +195,20 @@ fun CoursesSyllabusScreen(
                     Text(strings.noResults, modifier = Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
-                items(items, key = { it.id }) { item ->
-                    val title = if (strings.isHindi) item.titleHi else item.titleEn
-                    val body = if (strings.isHindi) item.bodyHi else item.bodyEn
-                    EditorialCard {
+                itemsIndexed(items, key = { _, it -> it.id }) { idx, item ->
+                    val title = when (contentLangMode) {
+                        ContentLangMode.HI -> item.titleHi.ifBlank { item.titleEn }
+                        ContentLangMode.EN -> item.titleEn
+                        ContentLangMode.BOTH -> "${item.titleEn} · ${item.titleHi}"
+                    }
+                    val body = when (contentLangMode) {
+                        ContentLangMode.HI -> item.bodyHi.ifBlank { item.bodyEn }
+                        ContentLangMode.EN -> item.bodyEn
+                        ContentLangMode.BOTH -> "${item.bodyEn}\n\n${item.bodyHi}"
+                    }
+                    EditorialCard(
+                        onClick = { onOpenReadingMode(items.map(BilingualContentHelper::fromLibrary), idx) }
+                    ) {
                         Column(
                             modifier = Modifier.padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
