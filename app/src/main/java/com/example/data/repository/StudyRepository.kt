@@ -289,8 +289,8 @@ class StudyRepository(
     suspend fun seedFiftyKVaultIfNeeded(
         onProgress: (inserted: Int, target: Int) -> Unit
     ): LibraryCounts = withContext(Dispatchers.IO) {
-        val current = libraryDao.countByHub("VAULT")
-        if (current < 58000) {
+        val current = libraryDao.countByIdPrefix("v50_")
+        if (current < 45000) {
             var inserted = 0
             MegaFiftyKExpansionSeed.streamChunks(chunkSize = 1500) { chunk ->
                 database.withTransaction {
@@ -302,6 +302,30 @@ class StudyRepository(
         }
         getLibraryCounts()
     }
+
+    /**
+     * Streams the 54,000+ strictly unique bilingual Facts & Important Points pack
+     * using its own "f50_" ID-prefix guard so upgrades from v2.0.0 seed reliably.
+     */
+    suspend fun seedFactsPointsVaultIfNeeded(
+        onProgress: (inserted: Int, target: Int) -> Unit
+    ): LibraryCounts = withContext(Dispatchers.IO) {
+        val existingFacts = libraryDao.countByIdPrefix(com.example.data.local.MegaFactsPointsSeed.ID_PREFIX)
+        if (existingFacts < 50000) {
+            var inserted = 0
+            com.example.data.local.MegaFactsPointsSeed.streamChunks(chunkSize = 1500) { chunk ->
+                database.withTransaction {
+                    libraryDao.insertAllIgnore(chunk)
+                }
+                inserted += chunk.size
+                onProgress(inserted, com.example.data.local.MegaFactsPointsSeed.ESTIMATED_TOTAL)
+            }
+        }
+        getLibraryCounts()
+    }
+
+    suspend fun auditAndDeduplicateVault(): com.example.util.DuplicateAuditReport =
+        com.example.util.VaultDeduplicator.auditAndDeduplicateVault(database, libraryDao)
 
     suspend fun syncDailyAffairs(): SyncOutcome = withContext(Dispatchers.IO) {
         if (!isNetworkAvailable()) {

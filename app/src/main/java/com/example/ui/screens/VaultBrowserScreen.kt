@@ -70,9 +70,15 @@ fun VaultBrowserScreen(
     isBuildingFiftyK: Boolean = false,
     fiftyKInserted: Int = 0,
     fiftyKTarget: Int = 54000,
+    isBuildingFactsVault: Boolean = false,
+    factsInserted: Int = 0,
+    factsTarget: Int = 55000,
+    isAuditingDuplicates: Boolean = false,
+    duplicateAuditSummary: String? = null,
+    onRunDuplicateAudit: () -> Unit = {},
     onChangeContentLangMode: (ContentLangMode) -> Unit,
     onOpenReadingMode: (List<ReadingItem>, Int) -> Unit,
-    onQuery: suspend (category: String, query: String, savedOnly: Boolean, limit: Int) -> List<StudyLibraryEntity>,
+    onQuery: suspend (category: String, query: String, savedOnly: Boolean, factsOnly: Boolean, limit: Int) -> List<StudyLibraryEntity>,
     onToggleBookmark: (StudyLibraryEntity) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
@@ -84,11 +90,12 @@ fun VaultBrowserScreen(
     var selectedCat by remember { mutableStateOf("All") }
     var searchQuery by remember { mutableStateOf("") }
     var savedOnly by remember { mutableStateOf(false) }
+    var factsOnly by remember { mutableStateOf(false) }
     var limit by remember { mutableStateOf(80) }
     var items by remember { mutableStateOf<List<StudyLibraryEntity>>(emptyList()) }
 
-    LaunchedEffect(selectedCat, searchQuery, savedOnly, limit, isBuildingFiftyK) {
-        items = onQuery(selectedCat, searchQuery, savedOnly, limit)
+    LaunchedEffect(selectedCat, searchQuery, savedOnly, factsOnly, limit, isBuildingFiftyK, isBuildingFactsVault, isAuditingDuplicates) {
+        items = onQuery(selectedCat, searchQuery, savedOnly, factsOnly, limit)
     }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -123,8 +130,12 @@ fun VaultBrowserScreen(
             )
         }
 
-        // Live 50,000+ background seeding status strip
-        AnimatedVisibility(visible = isBuildingFiftyK) {
+        // Live background seeding status strip (50k drill pack or 54k Facts & Points pack)
+        val showBuildStrip = isBuildingFiftyK || isBuildingFactsVault
+        val activeLabel = if (isBuildingFactsVault) strings.vaultBuildingFactsLabel else strings.vaultBuildingLabel
+        val activeDone = if (isBuildingFactsVault) factsInserted else fiftyKInserted
+        val activeTarget = if (isBuildingFactsVault) factsTarget else fiftyKTarget
+        AnimatedVisibility(visible = showBuildStrip) {
             Surface(
                 color = accents.tealSoft,
                 shape = RoundedCornerShape(12.dp),
@@ -133,22 +144,40 @@ fun VaultBrowserScreen(
                 Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(
-                            text = strings.vaultBuildingLabel,
+                            text = activeLabel,
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = accents.tealInk
+                            color = accents.tealInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
                         Text(
-                            text = "$fiftyKInserted / $fiftyKTarget",
+                            text = "$activeDone / $activeTarget",
                             style = MaterialTheme.typography.labelSmall,
                             color = accents.tealInk
                         )
                     }
                     LinearProgressIndicator(
-                        progress = { (fiftyKInserted.toFloat() / fiftyKTarget.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f) },
+                        progress = { (activeDone.toFloat() / activeTarget.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f) },
                         modifier = Modifier.fillMaxWidth().height(5.dp),
                         color = accents.teal
                     )
                 }
+            }
+        }
+
+        AnimatedVisibility(visible = duplicateAuditSummary != null) {
+            Surface(
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = duplicateAuditSummary ?: "",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                )
             }
         }
 
@@ -190,7 +219,34 @@ fun VaultBrowserScreen(
             ContentLangModeBar(selected = contentLangMode, onSelect = onChangeContentLangMode)
         }
 
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FilterChip(
+                selected = factsOnly,
+                onClick = { factsOnly = !factsOnly; limit = 80 },
+                label = { Text(strings.factsPointsOnlyLabel, maxLines = 1) },
+                modifier = Modifier.testTag("vault_facts_only_chip")
+            )
+            OutlinedButton(
+                onClick = onRunDuplicateAudit,
+                enabled = !isAuditingDuplicates,
+                shape = RoundedCornerShape(10.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier.height(48.dp).testTag("vault_audit_duplicates_btn")
+            ) {
+                Text(
+                    if (isAuditingDuplicates) strings.auditingDuplicatesLabel else strings.auditDuplicatesLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1
+                )
+            }
+        }
+
+        Spacer(Modifier.height(4.dp))
         FilterChipRow(
             items = vaultCategories,
             selectedItem = selectedCat,

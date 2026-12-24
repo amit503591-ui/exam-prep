@@ -51,6 +51,7 @@ import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.WorkOutline
 import androidx.compose.material3.Badge
@@ -81,6 +82,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
 import com.example.R
 import com.example.data.local.CurrentAffairEntity
 import com.example.ui.components.BookmarkIconButton
@@ -136,6 +138,7 @@ fun DashboardScreen(
     onEditTargetExam: () -> Unit,
     onSelectExam: (String) -> Unit,
     onSync: () -> Unit,
+    onCheckForUpdates: () -> Unit = {},
     onToggleAffairBookmark: (CurrentAffairEntity) -> Unit,
     onToggleAffairRead: (CurrentAffairEntity) -> Unit,
     modifier: Modifier = Modifier
@@ -604,6 +607,82 @@ fun DashboardScreen(
                         tint = accents.saffronInk,
                         modifier = Modifier.size(18.dp)
                     )
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            // Prominent one-tap Check for Updates card on Home Dashboard
+            val upd = state.updateState
+            EditorialCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .testTag("home_check_updates_card"),
+                onClick = onCheckForUpdates
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (upd.releaseInfo?.isUpdateAvailable == true) accents.saffronSoft else accents.tealSoft),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (upd.isChecking) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = accents.tealInk
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.SystemUpdate,
+                                contentDescription = strings.checkForUpdates,
+                                tint = if (upd.releaseInfo?.isUpdateAvailable == true) accents.saffronInk else accents.tealInk,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (upd.releaseInfo?.isUpdateAvailable == true) {
+                                "${strings.updateAvailableTitle}: v${upd.releaseInfo.versionName}"
+                            } else {
+                                "${strings.appUpdatesTitle} · v${BuildConfig.VERSION_NAME}"
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = upd.statusMessage
+                                ?: if (strings.isHindi) "GitHub से नया साइन APK जाँचें व ओवर-इंस्टॉल करें"
+                                else "Tap to check GitHub for the latest signed APK",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Button(
+                        onClick = onCheckForUpdates,
+                        enabled = !upd.isChecking && !upd.isDownloading,
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.height(48.dp).testTag("home_check_updates_button")
+                    ) {
+                        Text(
+                            text = if (upd.isChecking) strings.checkingUpdates.take(10) else strings.checkUpdateShort,
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
             Spacer(modifier = Modifier.height(10.dp))

@@ -114,17 +114,33 @@ object AppUpdateManager {
         }
     }
 
-    /** Compares dotted numeric semantic versions (e.g. "2.1.0" > "2.0.0"). */
+    /**
+     * Compares semantic versions and optional CI build suffixes so tags like
+     * "v2.2.0.5" or "v2.2.0-b5" are reliably detected as newer than "2.2.0".
+     */
     fun isRemoteVersionNewer(remote: String, local: String): Boolean {
-        val rParts = remote.split(".").map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }
-        val lParts = local.split(".").map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }
-        val maxLen = maxOf(rParts.size, lParts.size)
+        val (rCore, rBuild) = splitVersionAndBuild(remote)
+        val (lCore, lBuild) = splitVersionAndBuild(local)
+        val maxLen = maxOf(rCore.size, lCore.size)
         for (i in 0 until maxLen) {
-            val rv = rParts.getOrElse(i) { 0 }
-            val lv = lParts.getOrElse(i) { 0 }
+            val rv = rCore.getOrElse(i) { 0 }
+            val lv = lCore.getOrElse(i) { 0 }
             if (rv != lv) return rv > lv
         }
-        return false
+        return rBuild > lBuild
+    }
+
+    private fun splitVersionAndBuild(raw: String): Pair<List<Int>, Int> {
+        val clean = raw.trim().removePrefix("v").removePrefix("V")
+        val dashIdx = clean.indexOf('-')
+        val coreStr = if (dashIdx >= 0) clean.substring(0, dashIdx) else clean
+        val buildNum = if (dashIdx >= 0) {
+            clean.substring(dashIdx + 1).filter(Char::isDigit).toIntOrNull() ?: 0
+        } else {
+            0
+        }
+        val parts = coreStr.split(".").map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }
+        return parts to buildNum
     }
 
     suspend fun downloadApk(

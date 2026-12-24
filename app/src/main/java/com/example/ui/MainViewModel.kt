@@ -86,9 +86,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
             // Stream-seed the 51,500+ additional unique bilingual records in background chunks
-            if (counts.vaultCount < 58000) {
+            var latestCounts = counts
+            if (latestCounts.vaultCount < 58000) {
                 _uiState.update { it.copy(isBuildingFiftyK = true, fiftyKInserted = 0) }
-                val updatedCounts = repository.seedFiftyKVaultIfNeeded { inserted, target ->
+                latestCounts = repository.seedFiftyKVaultIfNeeded { inserted, target ->
                     _uiState.update {
                         it.copy(
                             isBuildingFiftyK = true,
@@ -99,12 +100,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 _uiState.update {
                     it.copy(
-                        libraryCounts = updatedCounts,
+                        libraryCounts = latestCounts,
                         isBuildingFiftyK = false,
-                        fiftyKInserted = updatedCounts.vaultCount,
-                        fiftyKTarget = updatedCounts.vaultCount
+                        fiftyKInserted = latestCounts.vaultCount,
+                        fiftyKTarget = latestCounts.vaultCount
                     )
                 }
+            }
+            // Stream-seed the 54,000+ unique bilingual Facts & Important Points pack (guarded by "f50_" prefix)
+            val factsUpdatedCounts = repository.seedFactsPointsVaultIfNeeded { inserted, target ->
+                _uiState.update {
+                    it.copy(
+                        isBuildingFactsVault = true,
+                        factsInserted = inserted,
+                        factsTarget = target.coerceAtLeast(inserted)
+                    )
+                }
+            }
+            _uiState.update {
+                it.copy(
+                    libraryCounts = factsUpdatedCounts,
+                    isBuildingFactsVault = false,
+                    factsInserted = factsUpdatedCounts.vaultCount,
+                    factsTarget = factsUpdatedCounts.vaultCount
+                )
             }
         }
         viewModelScope.launch {
@@ -1263,8 +1282,40 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     ): List<StudyLibraryEntity> = repository.queryLibrary("COURSE", univ, level, "All", query, savedOnly, limit)
 
     suspend fun queryVaultItems(
-        category: String, query: String, savedOnly: Boolean, limit: Int
-    ): List<StudyLibraryEntity> = repository.queryLibrary("VAULT", category, "All", "All", query, savedOnly, limit)
+        category: String,
+        query: String,
+        savedOnly: Boolean,
+        factsOnly: Boolean,
+        limit: Int
+    ): List<StudyLibraryEntity> = repository.queryLibrary(
+        hubType = "VAULT",
+        boardOrUniv = category,
+        levelOrClass = if (factsOnly) com.example.data.local.MegaFactsPointsSeed.LEVEL_TAG else "All",
+        streamOrBranch = "All",
+        query = query,
+        bookmarkedOnly = savedOnly,
+        limit = limit
+    )
+
+    fun runVaultDuplicateAudit() {
+        if (_uiState.value.isAuditingDuplicates) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isAuditingDuplicates = true, duplicateAuditSummary = null) }
+            val report = repository.auditAndDeduplicateVault()
+            val refreshedCounts = repository.getLibraryCounts()
+            val isHi = _uiState.value.preferences.languageCode == "hi"
+            val summary = report.summaryText(isHi)
+            _uiState.update {
+                it.copy(
+                    isAuditingDuplicates = false,
+                    duplicateAuditSummary = summary,
+                    duplicateAuditRemoved = report.duplicatesRemoved,
+                    libraryCounts = refreshedCounts,
+                    statusBannerMessage = summary
+                )
+            }
+        }
+    }
 
     suspend fun queryShortTricks(
         category: String, query: String, savedOnly: Boolean, limit: Int

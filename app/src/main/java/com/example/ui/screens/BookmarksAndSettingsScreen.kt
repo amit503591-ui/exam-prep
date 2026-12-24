@@ -116,6 +116,7 @@ fun BookmarksAndSettingsScreen(
     onInstallDownloadedApk: () -> Unit,
     onToggleAds: (Boolean) -> Unit,
     onSelectContentLangMode: (ContentLangMode) -> Unit = {},
+    onRunDuplicateAudit: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler { onBack() }
@@ -706,12 +707,32 @@ fun BookmarksAndSettingsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        OutlinedButton(
-                            onClick = onSyncNow,
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.height(48.dp)
-                        ) {
-                            Text(if (state.isSyncing) "${strings.syncLabel}…" else strings.syncOfflineData)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = onSyncNow,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f).height(48.dp)
+                            ) {
+                                Text(if (state.isSyncing) "${strings.syncLabel}…" else strings.syncOfflineData, maxLines = 1)
+                            }
+                            OutlinedButton(
+                                onClick = onRunDuplicateAudit,
+                                enabled = !state.isAuditingDuplicates,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f).height(48.dp).testTag("settings_audit_duplicates_btn")
+                            ) {
+                                Text(
+                                    if (state.isAuditingDuplicates) strings.auditingDuplicatesLabel else strings.auditDuplicatesLabel,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                        if (state.duplicateAuditSummary != null) {
+                            Text(
+                                text = state.duplicateAuditSummary,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = accents.tealInk
+                            )
                         }
                     }
                 }

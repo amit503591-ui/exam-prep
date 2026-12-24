@@ -122,4 +122,32 @@ interface StudyLibraryDao {
 
     @Query("SELECT DISTINCT subject FROM study_library_items WHERE hubType = :hubType AND (:boardOrUniv = 'All' OR boardOrUniv = :boardOrUniv) ORDER BY subject ASC LIMIT 50")
     suspend fun getDistinctSubjects(hubType: String, boardOrUniv: String = "All"): List<String>
+
+    @Query("SELECT COUNT(*) FROM study_library_items WHERE id LIKE :prefix || '%'")
+    suspend fun countByIdPrefix(prefix: String): Int
+
+    @Query("SELECT COUNT(*) FROM study_library_items WHERE hubType = :hubType AND levelOrClass = :level")
+    suspend fun countByLevel(hubType: String, level: String): Int
+
+    @Query(
+        """
+        SELECT id, boardOrUniv, titleEn, bodyEn, isBookmarked FROM study_library_items
+        WHERE hubType = 'VAULT'
+        ORDER BY id ASC
+        LIMIT :limit OFFSET :offset
+        """
+    )
+    suspend fun getVaultFingerprintPage(offset: Int, limit: Int): List<VaultFingerprintRow>
+
+    @Query("DELETE FROM study_library_items WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<String>)
 }
+
+data class VaultFingerprintRow(
+    val id: String,
+    val boardOrUniv: String,
+    val titleEn: String,
+    val bodyEn: String,
+    val isBookmarked: Boolean
+)
+

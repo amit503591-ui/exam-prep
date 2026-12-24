@@ -382,6 +382,12 @@ private fun DailyPulseRoot(
                                 isBuildingFiftyK = state.isBuildingFiftyK,
                                 fiftyKInserted = state.fiftyKInserted,
                                 fiftyKTarget = state.fiftyKTarget,
+                                isBuildingFactsVault = state.isBuildingFactsVault,
+                                factsInserted = state.factsInserted,
+                                factsTarget = state.factsTarget,
+                                isAuditingDuplicates = state.isAuditingDuplicates,
+                                duplicateAuditSummary = state.duplicateAuditSummary,
+                                onRunDuplicateAudit = viewModel::runVaultDuplicateAudit,
                                 onChangeContentLangMode = viewModel::setContentLangMode,
                                 onOpenReadingMode = viewModel::openReadingMode,
                                 onQuery = viewModel::queryVaultItems,
@@ -469,6 +475,7 @@ private fun DailyPulseRoot(
                                 onInstallDownloadedApk = viewModel::installDownloadedApk,
                                 onToggleAds = viewModel::setAdsEnabled,
                                 onSelectContentLangMode = viewModel::setContentLangMode,
+                                onRunDuplicateAudit = viewModel::runVaultDuplicateAudit,
                                 modifier = contentModifier
                             )
                         }
@@ -511,6 +518,7 @@ private fun DailyPulseRoot(
                                 onEditTargetExam = { showTargetExamDialog = true },
                                 onSelectExam = viewModel::selectExam,
                                 onSync = viewModel::syncDailyAffairs,
+                                onCheckForUpdates = { viewModel.checkForAppUpdate(state.preferences.updateRepoSlug, isAutoCheck = false) },
                                 onToggleAffairBookmark = { viewModel.toggleAffairBookmark(it.id, it.isBookmarked) },
                                 onToggleAffairRead = { viewModel.toggleAffairRead(it.id, it.isRead) },
                                 modifier = contentModifier

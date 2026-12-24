@@ -3,6 +3,7 @@ package com.example.ui.screens
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -22,16 +23,22 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
@@ -64,6 +71,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.data.local.ExamGuideBlueprints
 import com.example.data.local.JobVacancyEntity
 import com.example.ui.theme.LocalAccents
 import com.example.util.LocalAppStrings
@@ -123,13 +131,21 @@ fun JobVacanciesScreen(
     }
 
     fun shareVacancy(job: JobVacancyEntity) {
+        val bp = ExamGuideBlueprints.forJob(job)
         val text = buildString {
             appendLine(job.title)
             appendLine("${job.organization} · ${job.vacanciesCount}")
             appendLine("${strings.formStartDate}: ${job.formStartDate} | ${strings.formLastDate}: ${job.formLastDate}")
             appendLine("${strings.examDate}: ${job.examDate}")
-            appendLine("${strings.qualificationLabel}: ${job.qualification}")
-            appendLine("${strings.ageLimitLabel}: ${job.ageLimit}")
+            appendLine("${strings.examModeLabel}: ${if (strings.isHindi) bp.modeHi else bp.modeEn}")
+            appendLine("${strings.examPatternLabel}: ${if (strings.isHindi) bp.examPatternHi else bp.examPatternEn}")
+            appendLine("${strings.markingPatternLabel}: ${if (strings.isHindi) bp.markingPatternHi else bp.markingPatternEn}")
+            appendLine("${strings.qualificationLabel}: ${if (strings.isHindi) bp.qualificationDetailHi else bp.qualificationDetailEn}")
+            appendLine("${strings.ageRelaxationLabel}: ${if (strings.isHindi) bp.ageRelaxationHi else bp.ageRelaxationEn}")
+            appendLine("${strings.postWiseSalaryLabel}:")
+            bp.postSalaries.forEach {
+                appendLine(" • ${if (strings.isHindi) it.postHi else it.postEn} (${it.level}): ${it.basicPay} · ${it.inHandApprox}")
+            }
             if (job.applyUrl.startsWith("https://")) appendLine("${strings.btnApplyOnline}: ${job.applyUrl}")
             else if (job.notificationUrl.startsWith("https://")) appendLine("${strings.btnNotification}: ${job.notificationUrl}")
         }
@@ -338,6 +354,8 @@ private fun JobVacancyCard(
 ) {
     val accents = LocalAccents.current
     val strings = LocalAppStrings.current
+    val blueprint = remember(job.id) { ExamGuideBlueprints.forJob(job) }
+    var expanded by remember(job.id) { mutableStateOf(false) }
 
     val (badgeBg, badgeFg) = when (job.status) {
         "Closing Soon" -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
@@ -449,11 +467,162 @@ private fun JobVacancyCard(
             }
 
             // Structured details
+            JobDetailLine(Icons.Rounded.Computer, strings.examModeLabel, if (strings.isHindi) blueprint.modeHi else blueprint.modeEn)
             JobDetailLine(Icons.Rounded.School, strings.qualificationLabel, job.qualification)
             JobDetailLine(Icons.Rounded.Person, strings.ageLimitLabel, job.ageLimit)
             JobDetailLine(Icons.Rounded.Payments, strings.appFeeLabel, job.applicationFee)
             JobDetailLine(Icons.Rounded.Badge, strings.salaryLabel, job.salaryScale)
             JobDetailLine(Icons.Rounded.CalendarMonth, strings.selectionProcessLabel, job.selectionProcess)
+
+            // Expand / Collapse Full Exam Guide (Syllabus, Pattern, Marking, Age Relaxation & Post-Wise Salary)
+            OutlinedButton(
+                onClick = { expanded = !expanded },
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("job_guide_toggle_${job.id}")
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.MenuBook,
+                    contentDescription = null,
+                    tint = accents.teal,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = if (expanded) strings.hideFullGuideLabel else strings.viewFullGuideLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = accents.tealInk,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Icon(
+                    imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    contentDescription = if (expanded) strings.hideFullGuideLabel else strings.viewFullGuideLabel,
+                    tint = accents.tealInk
+                )
+            }
+
+            AnimatedVisibility(visible = expanded) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        BlueprintSection(
+                            icon = Icons.Rounded.Quiz,
+                            title = strings.examPatternLabel,
+                            body = if (strings.isHindi) blueprint.examPatternHi else blueprint.examPatternEn,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        BlueprintSection(
+                            icon = Icons.Rounded.FactCheck,
+                            title = strings.markingPatternLabel,
+                            body = if (strings.isHindi) blueprint.markingPatternHi else blueprint.markingPatternEn,
+                            tint = accents.saffronInk
+                        )
+                        BlueprintSection(
+                            icon = Icons.Rounded.Computer,
+                            title = "${strings.examModeLabel} · ${strings.examMediumLabel}",
+                            body = if (strings.isHindi) "${blueprint.modeHi}\n${strings.examMediumLabel}: ${blueprint.examMediumHi}"
+                            else "${blueprint.modeEn}\n${strings.examMediumLabel}: ${blueprint.examMediumEn}",
+                            tint = accents.tealInk
+                        )
+                        BlueprintSection(
+                            icon = Icons.Rounded.School,
+                            title = strings.qualificationLabel,
+                            body = if (strings.isHindi) blueprint.qualificationDetailHi else blueprint.qualificationDetailEn,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        BlueprintSection(
+                            icon = Icons.Rounded.Person,
+                            title = strings.ageRelaxationLabel,
+                            body = if (strings.isHindi) blueprint.ageRelaxationHi else blueprint.ageRelaxationEn,
+                            tint = accents.saffronInk
+                        )
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                        // Detailed Syllabus Bullets
+                        Text(
+                            text = strings.syllabusLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        val sylList = if (strings.isHindi) blueprint.syllabusHi else blueprint.syllabusEn
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            sylList.forEach { bullet ->
+                                Text(
+                                    text = "• $bullet",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                        // Post-Wise Expected Salary Matrix
+                        Text(
+                            text = strings.postWiseSalaryLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            blueprint.postSalaries.forEach { row ->
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                            Text(
+                                                text = if (strings.isHindi) row.postHi else row.postEn,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Text(
+                                                text = "${row.level} · Basic: ${row.basicPay}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Text(
+                                            text = row.inHandApprox,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = accents.tealInk
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Text(
+                            text = if (strings.isHindi) blueprint.noteHi else blueprint.noteEn,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
@@ -574,3 +743,37 @@ private fun JobDetailLine(icon: androidx.compose.ui.graphics.vector.ImageVector,
         )
     }
 }
+
+@Composable
+private fun BlueprintSection(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    body: String,
+    tint: androidx.compose.ui.graphics.Color
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = title,
+                tint = tint,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = tint
+            )
+        }
+        Text(
+            text = body,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+

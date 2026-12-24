@@ -247,7 +247,21 @@ data class AppStrings(
     val readerSettingsLabel: String,
     val readModeLabel: String,
     val contentLangTitle: String,
-    val vaultBuildingLabel: String
+    val vaultBuildingLabel: String,
+    val factsPointsOnlyLabel: String,
+    val auditDuplicatesLabel: String,
+    val auditingDuplicatesLabel: String,
+    val vaultBuildingFactsLabel: String,
+    val syllabusLabel: String,
+    val examPatternLabel: String,
+    val markingPatternLabel: String,
+    val examModeLabel: String,
+    val examMediumLabel: String,
+    val postWiseSalaryLabel: String,
+    val ageRelaxationLabel: String,
+    val viewFullGuideLabel: String,
+    val hideFullGuideLabel: String,
+    val checkUpdateShort: String
 )
 
 private val EnglishStrings = AppStrings(
@@ -457,8 +471,8 @@ private val EnglishStrings = AppStrings(
     quoteOfDay = "Daily Inspiration",
     todayAlmanac = "Today in Days & History",
     nextQuote = "Next Quote",
-    vaultBrowserTitle = "60,000+ Offline Vault",
-    vaultBrowserSubtitle = "Bilingual EN+HI notes, CS, Polity, Science & Quant drills",
+    vaultBrowserTitle = "110,000+ Offline Vault",
+    vaultBrowserSubtitle = "Bilingual EN+HI notes, Facts & Points, CS, Polity & Quant",
     loadMoreLabel = "Load More",
     officialPortalBtn = "Official Portal",
     sourcesTitle = "Content Sources",
@@ -484,7 +498,21 @@ private val EnglishStrings = AppStrings(
     readerSettingsLabel = "Reader Appearance",
     readModeLabel = "Read",
     contentLangTitle = "Study Content Language",
-    vaultBuildingLabel = "Building 60,000+ bilingual offline vault"
+    vaultBuildingLabel = "Building 60,000+ bilingual offline vault",
+    factsPointsOnlyLabel = "Facts & Points",
+    auditDuplicatesLabel = "Check Duplicates",
+    auditingDuplicatesLabel = "Auditing…",
+    vaultBuildingFactsLabel = "Adding 54,000+ Facts & Important Points",
+    syllabusLabel = "Detailed Syllabus",
+    examPatternLabel = "Exam Pattern",
+    markingPatternLabel = "Marking Pattern",
+    examModeLabel = "Mode of Exam",
+    examMediumLabel = "Medium",
+    postWiseSalaryLabel = "Post-Wise Expected Salary",
+    ageRelaxationLabel = "Age Limit & Relaxation",
+    viewFullGuideLabel = "Syllabus, Pattern & Salary",
+    hideFullGuideLabel = "Hide Exam Guide",
+    checkUpdateShort = "Check Updates"
 )
 
 private val HindiStrings = AppStrings(
@@ -694,8 +722,8 @@ private val HindiStrings = AppStrings(
     quoteOfDay = "आज का सुविचार",
     todayAlmanac = "आज का दिन व इतिहास",
     nextQuote = "अगला सुविचार",
-    vaultBrowserTitle = "60,000+ ऑफ़लाइन संग्रह",
-    vaultBrowserSubtitle = "हिंदी+अंग्रेज़ी नोट्स, CS, संविधान, विज्ञान व गणित अभ्यास",
+    vaultBrowserTitle = "110,000+ ऑफ़लाइन संग्रह",
+    vaultBrowserSubtitle = "हिंदी+अंग्रेज़ी नोट्स, तथ्य व मुख्य बिंदु, CS, संविधान व गणित",
     loadMoreLabel = "और लोड करें",
     officialPortalBtn = "आधिकारिक पोर्टल",
     sourcesTitle = "सामग्री स्रोत",
@@ -721,7 +749,21 @@ private val HindiStrings = AppStrings(
     readerSettingsLabel = "पठन सेटिंग्स",
     readModeLabel = "पढ़ें",
     contentLangTitle = "अध्ययन सामग्री की भाषा",
-    vaultBuildingLabel = "60,000+ द्विभाषी ऑफ़लाइन संग्रह तैयार हो रहा है"
+    vaultBuildingLabel = "60,000+ द्विभाषी ऑफ़लाइन संग्रह तैयार हो रहा है",
+    factsPointsOnlyLabel = "तथ्य व बिंदु",
+    auditDuplicatesLabel = "डुप्लीकेट जाँचें",
+    auditingDuplicatesLabel = "जाँच जारी…",
+    vaultBuildingFactsLabel = "54,000+ तथ्य व मुख्य बिंदु जोड़े जा रहे हैं",
+    syllabusLabel = "विस्तृत पाठ्यक्रम (Syllabus)",
+    examPatternLabel = "परीक्षा पैटर्न (Exam Pattern)",
+    markingPatternLabel = "अंकन प्रणाली (Marking)",
+    examModeLabel = "परीक्षा का माध्यम/मोड",
+    examMediumLabel = "भाषा",
+    postWiseSalaryLabel = "पद-वार संभावित वेतन",
+    ageRelaxationLabel = "आयु सीमा व श्रेणी छूट",
+    viewFullGuideLabel = "सिलेबस, पैटर्न व वेतन देखें",
+    hideFullGuideLabel = "परीक्षा गाइड छुपाएँ",
+    checkUpdateShort = "अपडेट जाँचें"
 )
 
 /** Translates filter/category/status chip display labels without altering DB keys. */
